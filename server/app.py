@@ -36,14 +36,14 @@ def index():
 @app.websocket("/ws")
 async def ws(sock: WebSocket):
     await sock.accept()
-    runner.clients.add(sock)
+    runner.clients[sock] = 0
     try:
         while True:
             await sock.receive_text()   # ignore client chatter; detects disconnect
     except WebSocketDisconnect:
         pass
     finally:
-        runner.clients.discard(sock)
+        runner.clients.pop(sock, None)
 
 
 @app.post("/cmd")
