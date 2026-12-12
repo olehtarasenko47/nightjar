@@ -2,7 +2,7 @@
 
 A simulated resistance-network intelligence mesh, built for SpyHack 2026.
 
-Field cells in blackout Manchester observe checkpoints and pass signed reports by radio hops and couriers. HQ fuses the reports into graded assessments. Three nodes are turned (a liar, a tamperer and a sleeper), and the mesh detects and ejects them. Everything is simulated and runs offline: no real networking, hardware or internet at runtime.
+Field cells in blackout Manchester observe checkpoints and pass signed reports by radio hops and couriers. Reports are graded and fused into assessments. Three nodes are turned (a liar, a tamperer and a sleeper), the mesh catches and ejects them, and the picture stays right when the backbone goes dark and when HQ itself dies. Everything is simulated and runs offline: no real networking, hardware or internet at runtime.
 
 ## Run
 
@@ -14,59 +14,75 @@ python3 -m venv .venv
 ./run.sh                 # starts http://localhost:8000 and opens the browser
 ```
 
-`run.sh` works from any directory, uses `.venv` (or `../.venv`) if present, prints the URL, and skips opening a browser if `xdg-open`/`open` is missing. Set `PORT=9000` to change the port. Without the script: `.venv/bin/python -m uvicorn server.app:app --port 8000`.
+`run.sh` works from any directory, uses `.venv` (or `../.venv`) if present, prints the URL, and skips opening a browser if `xdg-open`/`open` is missing. Set `PORT=9000` to change the port. If the port is taken it says so and exits. Without the script: `.venv/bin/python -m uvicorn server.app:app --port 8000`.
 
-Open `http://localhost:8000/?live=1` (without `?live=1` the page runs its offline mock feed). A fresh start, and every RESET, runs the scripted scenario with autoplay ON, so the whole story plays with no button presses. It stops at t=540 and holds the final screen until you press RESET.
+Open `http://localhost:8000/?live=1`. The server starts, and every RESET restarts, with the scripted scenario running, so a freshly loaded page shows the whole story with no button presses. It stops at t=540 and holds the final screen until RESTART DEMO. `?manual=1` is the manual sandbox: no scripted attackers, you drive it with the buttons.
+
+Nothing needs the network. The server was tested from a fresh clone inside an empty network namespace (loopback only), and `web/` loads no external files.
 
 Checks:
 
 ```
-.venv/bin/pytest -q                  # simulation tests
-.venv/bin/python server/smoke.py     # starts the server on a free port: 20 frames, every /cmd, then the full 540 s story at 6x
-curl localhost:8000/health           # {"ok":true,"t":..,"speed":..,"mode":"live"|"replay"}
+.venv/bin/pytest -q                       # simulation tests
+.venv/bin/python server/smoke.py          # starts the server on a free port; checks 20 frames, every /cmd,
+                                          # the manual sandbox, the full 540 s story at 6x and prints the scoreboard
+.venv/bin/python server/smoke.py --full   # also replays recorded/golden.jsonl at 1x and 3x
+curl localhost:8000/health                # {"ok","t","speed","mode":"live"|"replay","autoplay","hq":"up"|"down"}
 ```
 
-## How it works
+## Demo flow (3 beats)
 
-`web/` is a Canvas 2D display driven only by the snapshot JSON that `server/` pushes on `WS /ws` (about 20 frames per wall second). `sim/` is the deterministic simulation; it never imports `server/`. Commands go to `POST /cmd`.
+The scenario plays by itself; use the buttons to make a beat happen on cue.
 
-`/cmd` bodies (`{"cmd": ..., ...}`):
+1. **Going dark.** GO DARK (the scenario also does it): the city dims, the backbone dies, NO SIGNAL flashes. Clusters keep talking on radio and couriers carry reports to HQ. The scoreboard keeps delivery ratio and median delay.
+2. **Trust in untrusted parts.** A tamperer, a liar and a sleeper are active. Forged and altered messages are rejected, the evidence names the proof, and each attacker is ejected by a leader quorum. The ON dial holds while the OFF dial drops. Use ATTACK (node and behaviour) or SPOOF to do it live.
+3. **HQ dies.** KILL HQ: the mesh keeps fusing locally and a leader takes over assessments. Accuracy holds. NODE OFFLINE/ONLINE shows single-node loss. RESTART DEMO starts again.
+
+## Controls
+
+Buttons: GO DARK, RESTORE, KILL HQ, ATTACK (node and behaviour), SPOOF, NODE OFFLINE/ONLINE, RESTART DEMO.
+Keys: `Space` pause, `G` god view (true behaviours), `F` fullscreen, `1` `3` `6` speed, `L` activity log, `M` sound.
+
+## Scoreboard
+
+Each tile answers one judging criterion:
+
+| Tile | Criterion |
+| --- | --- |
+| Accuracy, trust ON vs OFF | Analytical value |
+| Attackers caught, mean time-to-eject | Security (CC1) |
+| False ejections (expected 0) | Robustness |
+| Delivery ratio and median delay in blackout | Works when systems fail |
+| Accuracy after HQ loss | Decentralisation |
+| Reports graded, audit entries | Data handling and sourcing |
+| Forged messages rejected | Security |
+| Reports auto-processed vs flagged | Overload |
+
+`python server/smoke.py` prints the same numbers from a real 540 s run, for the pitch.
+
+## The ON/OFF idea
+
+The server runs the same seeded world twice in lockstep: once with the trust system ON (signatures and hop chains checked, evidence gathered, weighted fusion, leaders eject liars by quorum) and once OFF (nothing verified, unweighted plurality). Both meshes face the same compromised nodes, so the two accuracy dials show directly what the trust machinery buys.
+
+## Server API
+
+`WS /ws` pushes a snapshot about 20 times per wall second (10 sim ticks per second at 1x), carrying every undelivered event with a `seq`. `POST /cmd` takes `{"cmd": ..., ...}`:
 
 | cmd | args |
 | --- | --- |
 | `go_dark`, `restore` | none |
+| `kill_hq` | none: HQ goes offline |
+| `spoof` | optional `node`: inject a forged message |
+| `offline` | `node`, `value` true (offline) or false |
 | `turn` | `node`, `behaviour` (`liar`, `tamperer`, `sleeper`, `honest`) |
-| `speed` | `value` 0.25, 0.5, 1, 3 or 6 (10 ticks per wall second at 1x) |
+| `speed` | `value` 0.25, 0.5, 1, 3 or 6 |
 | `view` | `value` `"on"` or `"off"` (which engine the map shows) |
 | `pause` | optional `value` true/false (toggles if omitted) |
-| `reset` | optional `seed` |
-| `autoplay` | `value` true/false: the scripted attackers (`A3` tamperer at 100, `B2` liar at 150, `C3` sleeper at 330, CP3 forced to CONVOY 200 to 320), or wait for buttons. Default ON |
+| `reset` | optional `seed`: restart with the scenario |
+| `autoplay` | `value` true: restart with the scenario; false: restart as the manual sandbox |
 | `replay` | `name`: stream `recorded/<name>.jsonl`; `live` returns to the live sim |
 
-The scripted attackers belong to `sim/scenario.py`. GO DARK and RESTORE are manual: press them for the courier beat. `GET /health` reports `t`, `speed` and `mode`.
-
-## The ON/OFF idea
-
-The server runs the same seeded world twice in lockstep: once with the trust system ON (signatures and hop chains checked, evidence gathered, weighted fusion, leaders eject liars by quorum) and once OFF (nothing verified, unweighted plurality). Both meshes face the same three compromised nodes, so the two accuracy dials show directly what the trust machinery buys: OFF is steered by the liar and the tamperer, ON holds the right answer and names the culprits in the evidence log.
-
-## Demo flow (3 minutes, 3x)
-
-The scenario starts by itself. Narrate the beats of SPEC section 17:
-
-1. **Go dark.** Press GO DARK: the city dims, the backbone dies, NO SIGNAL flashes, clusters keep pulsing on radio.
-2. **Courier delivery.** A packet visibly rides courier `K1` to HQ.
-3. **Intel cycle.** The ribbon lights in order (direction, collection, processing, analysis, dissemination, feedback) and an assessment appears with its grade.
-4. **Turn a node.** TURN NODE `B2` liar (or let the script do it at t=150). The OFF dial drops, the ON dial holds.
-5. **Evidence.** The activity log names the proof; the node's ring goes amber, then red.
-6. **Ejection.** A revocation floods red, the node greys out, time-to-eject is shown.
-7. **Sleeper.** `C3` has high trust, wakes at t=330, loses it and is ejected. SLEEPER WAKES forces it on demand.
-
-At the end of the run (t=540) the server holds the final screen. RESET starts over.
-
-## Controls
-
-Buttons: GO DARK, RESTORE, TURN NODE (node and behaviour dropdowns), SLEEPER WAKES, TRUST ON / TRUST OFF (which engine the map shows), SPEED 0.25x to 6x, AUTOPLAY, PAUSE, RESET, GOD VIEW, FULL.
-Keys: `Space` pause, `G` god view (true behaviours), `F` fullscreen, `1` `3` `6` speed, `Q` 0.25x, `W` 0.5x, `L` activity log, `M` sound.
+Bad arguments return 400 with a message. The scripted attackers, blackout and HQ loss live in `sim/scenario.py`.
 
 ## Record a golden run
 
@@ -74,11 +90,11 @@ Keys: `Space` pause, `G` god view (true behaviours), `F` fullscreen, `1` `3` `6`
 .venv/bin/python -m sim.record --seed 7 --out recorded/golden.jsonl
 ```
 
-One snapshot per sim second, scripted scenario included (`--manual` for none). The file is deterministic: the same seed gives the same recording.
+One snapshot per sim second, scripted scenario included (`--manual` for none). The same seed gives the same file.
 
 ## Replay as the fallback
 
-If the live sim misbehaves on stage, stream the recording instead. It plays at the live frame rate and speed (1x, 3x, 6x), with the activity log events intact:
+If the live sim misbehaves on stage, stream the recording. It plays at the live frame rate and speed (1x, 3x, 6x) with the activity log events intact:
 
 ```
 curl -XPOST localhost:8000/cmd -H 'content-type: application/json' -d '{"cmd":"replay","name":"golden"}'
@@ -89,4 +105,4 @@ The recording holds on its last frame. `/health` shows `"mode":"replay"` while i
 
 ## Known limits
 
-Colluding majorities, Sybil nodes, compromised leader keys and a compromised HQ are out of scope. Future work: more analysts, threshold keys, key rotation, proof of presence.
+Colluding majorities, Sybil nodes, compromised leader keys and a fully compromised HQ (as opposed to a dead one) are out of scope. Battery, metadata hiding, link loss and message splitting are limits, not features. Future work: more analysts, threshold keys, key rotation, proof of presence.
