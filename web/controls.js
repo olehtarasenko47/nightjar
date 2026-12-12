@@ -11,7 +11,7 @@
     var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; if (parent) parent.appendChild(e); return e;
   }
   function grp(label) { var g = el('div', 'grp', '', bar); if (label) el('label', '', label, g); return g; }
-  function btn(g, text, cls, fn, title) { var b = el('button', 'btn ' + (cls || ''), text, g); b.onclick = fn; if (title) b.title = title; return b; }
+  function btn(g, text, cls, fn, title) { var b = el('button', 'btn ' + (cls || ''), text, g); b.onclick = function () { fn(); b.blur(); }; if (title) b.title = title; return b; }
   function send(o) { NJ.cmd(o); }
 
   var g = grp();
@@ -38,7 +38,7 @@
   godBtn = btn(g, 'GOD VIEW', '', function () { toggleGod(); }, 'G: show true behaviours');
   btn(g, 'FULL', '', function () { fullscreen(); }, 'F');
 
-  function setView(v) { view = v; for (var k in viewBtns) viewBtns[k].classList.toggle('on', k === v); send({ cmd: 'view', value: v }); }
+  function setView(v) { view = v; NJ.viewAt = performance.now(); for (var i = 0; i < NJ.onView.length; i++) NJ.onView[i](v); for (var k in viewBtns) viewBtns[k].classList.toggle('on', k === v); send({ cmd: 'view', value: v }); }
   function setSpeed(v) { send({ cmd: 'speed', value: v }); }
   function paintAuto(v) {
     autoBtn.classList.toggle('unk', v == null); autoBtn.classList.toggle('on', v === true);

@@ -78,6 +78,7 @@
     }
   });
   NJ.onReset.push(function () { var k; for (k in rows) rows[k].h.fill(-1); lastSec = -1; });
+  NJ.onView.push(function () { var k; for (k in rows) rows[k].h.fill(-1); lastSec = -1; });
   window.matchMedia('(max-width:1299px)').addEventListener('change', place);
   place();
 })();
