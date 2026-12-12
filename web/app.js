@@ -6,7 +6,7 @@
   var tnow = document.getElementById('tnow'), feed = document.getElementById('feed');
   var last = 0, lastSec = -1, blackoutOn = false, nosig = document.getElementById('nosignal');
   Object.assign(NJ, { dn: [], byId: {}, links: [], packets: [], cps: [], snap: null, simT: 0, bo: 0, bbAlpha: 1,
-    god: false, paused: false, k: 1, seen: {}, onEvent: [], onSnap: [] });
+    god: false, paused: false, k: 1, seen: {}, onEvent: [], onSnap: [], onReset: [], sel: null });
 
   function resize() {
     var s = Math.min(innerWidth / 1920, innerHeight / 1080), dpr = window.devicePixelRatio || 1;
@@ -17,9 +17,10 @@
   }
 
   function ingest(s) {
-    var i, n, e, a, b, key;
+    var i, n, e, a, b, key, evs;
     if (NJ.paused) return;
     if (!NJ.snap) NJ.bo = s.blackout ? 1 : 0;
+    else if (s.t < NJ.snap.t - 3) { NJ.seen = {}; for (a = 0; a < NJ.onReset.length; a++) NJ.onReset[a](); }
     NJ.snap = s;
     if (Math.abs(NJ.simT - s.t) > 3 || s.t < NJ.simT - 1.5) NJ.simT = s.t;
     else if (NJ.simT < s.t) NJ.simT += (s.t - NJ.simT) * 0.4;
@@ -46,8 +47,9 @@
       if (a && b) NJ.packets.push({ id: e.id, from: a, to: b, type: e.type, sent: e.sent, arrive: e.arrive, tampered: !!e.tampered });
     }
     NJ.cps = (s.world && s.world.checkpoints) || [];
-    for (i = 0; i < (s.events || []).length; i++) {
-      e = s.events[i]; key = e.t + '|' + e.text;
+    evs = (s.events || []).slice().sort(function (x, y) { return (x.t - y.t) || ((x.seq || 0) - (y.seq || 0)); });
+    for (i = 0; i < evs.length; i++) {
+      e = evs[i]; key = e.seq != null ? 's' + e.seq : e.t + '|' + e.text;
       if (NJ.seen[key]) continue;
       NJ.seen[key] = 1;
       n = NJ.byId[e.node];
@@ -89,14 +91,27 @@
     ws.onclose = function () { feed.textContent = 'LINK LOST, RETRYING'; setTimeout(connect, 1000); };
   }
 
+  cv.addEventListener('click', function (ev) {
+    var r = cv.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * 1920, y = (ev.clientY - r.top) / r.height * 1080, i, n, best = null, bd = 1e9, dd;
+    for (i = 0; i < NJ.dn.length; i++) {
+      n = NJ.dn[i]; dd = Math.hypot(NJ.MX + n.x - x, NJ.MY + n.y - y);
+      if (dd < n.r + 16 && dd < bd) { bd = dd; best = n.id; }
+    }
+    NJ.setNode(best === NJ.sel ? null : best);
+  });
+  NJ.setNode = function (id) { NJ.sel = id; for (var i = 0; i < NJ.onSel.length; i++) NJ.onSel[i](id); };
+  NJ.onSel = [];
+  window.addEventListener('error', function (e) { feed.textContent = 'ERR ' + e.message + ' @' + e.lineno; });
   window.addEventListener('resize', resize);
   resize();
-  if (live) connect();
-  else {
-    if (q.get('mockt')) NJMock.seek(parseFloat(q.get('mockt')));
-    if (q.get('freeze')) NJMock.pause(true);
-    if (q.get('speed')) NJMock.cmd({ cmd: 'speed', value: parseInt(q.get('speed'), 10) });
-    NJMock.start(ingest);
-  }
+  window.addEventListener('load', function () {
+    if (live) connect();
+    else {
+      if (q.get('mockt')) NJMock.seek(parseFloat(q.get('mockt')));
+      if (q.get('freeze')) NJMock.pause(true);
+      if (q.get('speed')) NJMock.cmd({ cmd: 'speed', value: parseInt(q.get('speed'), 10) });
+      NJMock.start(ingest);
+    }
+  });
   requestAnimationFrame(frame);
 })();
