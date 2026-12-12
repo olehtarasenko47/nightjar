@@ -251,7 +251,8 @@ Rules:
 - `truth_behaviour` is shown only in the "god view" toggle (key `G`); the normal view shows `state` (derived from `trust_consensus`: `ok ≥ .6`, `doubt ≥ .35`, `hostile` below, `ejected` if revoked).
 - `mode: "pair"` means the server runs trust ON and OFF in lockstep from the same seed; `nodes`/`links`/`packets` describe the one being viewed (`view` command), `metrics` always has both.
 - Packets with `tampered: true` get a distinct red flicker.
-- Snapshot size should stay under 30 KB; cap `events` to the latest 12 per frame and `assessments` to the latest 8.
+- Snapshot size should stay under 30 KB; cap `assessments` to the latest 8.
+- **Amendment 1 (approved by Oleh, 12 Dec):** each event gets an optional integer `seq` (monotonic per run, starting at 1). `events` carries every event not yet delivered to the client, up to 60 per frame, instead of the latest 12. Event shape is otherwise unchanged. WEB dedups by `seq`. The UI shows a full scrollable activity log (section 19).
 
 ## 10. Server (`server/app.py`)
 
@@ -406,3 +407,11 @@ At each gate, check in this order (about 5 minutes):
 ## 18. Known limits (say them in the pitch)
 
 Colluding majorities, Sybil nodes, compromised leader keys and a compromised HQ are out of scope. Mitigations noted for "future work": more analysts, threshold keys, key rotation, proof of presence.
+
+## 19. Activity log (Amendment 1)
+
+Goal: Oleh can see and understand what the system is doing at any moment, in plain English.
+
+- **SIM** emits an `Event` for every meaningful action, with a human sentence in `text`, the stage in `stage`, the acting node in `node`, and `severity` of `info|ok|warn|alert`. Cover: tasking issued; report created (checkpoint, value); bundle handed over at a courier pickup or delivery; first delivery of a bundle to HQ; signature or hop check pass or fail with the blamed node; drop suspected; ACK issued; assessment published (value, confidence, grade, number of reports, why: weights and clipping); trust change with reason; ejection proposed, co-signed and completed; go dark and restore; behaviour turns. Do not log every radio hop (too noisy); log one line per bundle per first arrival at a new cluster or at HQ.
+- **GLUE** sends all undelivered events (max 60) per frame, assigns `seq` if the engine does not, and keeps replay compatible.
+- **WEB** shows a log panel: newest at bottom, auto-scroll with pause on hover or key `L` toggle expand, severity colours, stage tag, `T+` timestamp, filter by stage chips and by node (click a node), and a "why" detail line where present. Replaces the 12-line teletype for detail; the teletype stays as a short strip.
