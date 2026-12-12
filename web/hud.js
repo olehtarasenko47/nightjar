@@ -59,4 +59,18 @@
     card.innerHTML = h; card.classList.add('on');
     document.getElementById('restart').onclick = function () { card.classList.remove('on'); done = false; NJ.cmd({ cmd: 'reset' }); };
   });
+
+  /* tiny legend of link technologies (from links[].tech), encrypted-packet lock */
+  var legend = document.getElementById('legend'), legSig = '';
+  NJ.onSnap.push(function (s) {
+    var seen = {}, h = '', i, l, k, anyEnc = false;
+    for (i = 0; i < NJ.links.length; i++) {
+      l = NJ.links[i]; if (!l.tech) continue;
+      k = l.tech + '|' + (l.kind === 'backbone' ? 'bb' : l.courier ? 'cr' : 'rd');
+      if (!seen[k]) { seen[k] = true; h += '<div><i class="' + (l.kind === 'backbone' ? 'bb' : l.courier ? 'cr' : '') + '"></i>' + l.tech.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</div>'; }
+    }
+    for (i = 0; i < NJ.packets.length; i++) if (NJ.packets[i].encrypted) { anyEnc = true; break; }
+    if (h && (anyEnc || legSig.indexOf('lock') >= 0)) h += '<div><i class="lk">\uD83D\uDD12</i>encrypted bundle</div>';
+    if (h !== legSig) { legSig = h; legend.innerHTML = h; }
+  });
 })();

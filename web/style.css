@@ -230,3 +230,9 @@ u.yes { color:var(--ok); } u.no { color:var(--bad); }
 .ew { position:relative; height:14px; background:rgba(207,232,255,0.07); } .ew i { position:absolute; left:0; top:0; bottom:0; background:var(--ok); opacity:.7; } .ew b { position:relative; font-size:10px; padding-left:4px; line-height:14px; }
 .erow.down .ew i { background:var(--bad); } .erow.down .ea, .erow.down .ev { color:#ff8da0; }
 .enote { font-size:10px; line-height:13px; color:var(--dim); margin:0 0 4px 36px; } .enote.down { color:#ff9aab; }
+
+#legend { position:absolute; left:12px; bottom:10px; display:flex; flex-direction:column; gap:3px; font-size:10px; color:#9fb4c7; background:rgba(5,8,13,0.7); padding:6px 8px; border:1px solid #16303f; pointer-events:none; }
+#legend:empty { display:none; }
+#legend div { display:flex; align-items:center; gap:7px; white-space:nowrap; }
+#legend i { display:inline-block; width:22px; height:0; border-top:2px solid #4cc9ff; }
+#legend i.bb { border-top:3px dashed #ffd166; } #legend i.cr { border-top:2px dotted #4cc9ff; } #legend i.lk { border:0; width:auto; height:auto; color:#cfe8ff; font-style:normal; width:22px; text-align:center; }

@@ -6,7 +6,7 @@
   var tnow = document.getElementById('tnow'), feed = document.getElementById('feed');
   var last = 0, lastSec = -1, blackoutOn = false, nosig = document.getElementById('nosignal');
   Object.assign(NJ, { dn: [], byId: {}, links: [], packets: [], cps: [], snap: null, simT: 0, bo: 0, bbAlpha: 1,
-    god: false, paused: false, rate: 1, seen: {}, onEvent: [], onSnap: [], onReset: [], onFrame: [], onEject: [], onGod: [], onView: [], viewAt: -1e9, maxSeq: 0, sel: null, hover: null, cpPulse: {} });
+    god: false, paused: false, rate: 1, seen: {}, onEvent: [], onSnap: [], onReset: [], onFrame: [], onEject: [], onGod: [], onView: [], viewAt: -1e9, maxSeq: 0, sel: null, hover: null, hoverLink: null, nowMs: 0, cpPulse: {} });
 
   function resize() {
     var v = NJ.view, dpr = window.devicePixelRatio || 1, w = wrap.clientWidth, h = wrap.clientHeight, pad = 28;
@@ -61,12 +61,12 @@
     NJ.links = [];
     for (i = 0; i < (s.links || []).length; i++) {
       a = NJ.byId[s.links[i].a]; b = NJ.byId[s.links[i].b];
-      if (a && b) NJ.links.push({ a: a, b: b, kind: s.links[i].kind, active: s.links[i].active !== false });
+      if (a && b) NJ.links.push({ a: a, b: b, kind: s.links[i].kind, tech: s.links[i].tech || '', active: s.links[i].active !== false, courier: a.role === 'courier' || b.role === 'courier' });
     }
     NJ.packets = [];
     for (i = 0; i < (s.packets || []).length; i++) {
       e = s.packets[i]; a = NJ.byId[e.from]; b = NJ.byId[e.to];
-      if (a && b) NJ.packets.push({ id: e.id, from: a, to: b, type: e.type, sent: e.sent, arrive: e.arrive, tampered: !!e.tampered });
+      if (a && b) NJ.packets.push({ id: e.id, from: a, to: b, type: e.type, sent: e.sent, arrive: e.arrive, tampered: !!e.tampered, encrypted: e.encrypted === true, forged: e.forged === true });
     }
     NJ.cps = (s.world && s.world.checkpoints) || [];
     evs = (s.events || []).slice().sort(function (x, y) { return (x.t - y.t) || ((x.seq || 0) - (y.seq || 0)); });
@@ -80,6 +80,7 @@
       if (NJ.seen[key]) continue;
       NJ.seen[key] = 1;
       n = NJ.byId[e.node];
+      if (n && (e.kind === 'forged' || /forged|spoof/i.test(e.text || '')) && (!NJ.snap0 || e.t >= s.t - 3)) n.rejAt = performance.now();
       if (n && (!NJ.snap0 || e.t >= s.t - 3) && performance.now() - n.pulse > 300) { n.pulse = performance.now(); n.pcol = e.severity === 'alert' ? '#ff3355' : e.severity === 'warn' ? '#ffb020' : '#39ff88'; }
       for (a = 0; a < NJ.onEvent.length; a++) NJ.onEvent[a](e);
     }
@@ -168,8 +169,21 @@
     }
     return best;
   }
-    cv.addEventListener('mousemove', function (ev) { NJ.hover = pick(ev); cv.style.cursor = NJ.hover ? 'pointer' : 'default'; });
-  cv.addEventListener('mouseleave', function () { NJ.hover = null; });
+    function pickLink(ev) {
+    var r = cv.getBoundingClientRect(), v = NJ.view, x = ev.clientX - r.left, y = ev.clientY - r.top, i, l, ax, ay, bx, by, vx, vy, t, dd, best = null, bd = 9;
+    for (i = 0; i < NJ.links.length; i++) {
+      l = NJ.links[i]; ax = v.OX + l.a.x * v.K; ay = v.OY + l.a.y * v.K; bx = v.OX + l.b.x * v.K; by = v.OY + l.b.y * v.K;
+      vx = bx - ax; vy = by - ay; t = Math.max(0, Math.min(1, ((x - ax) * vx + (y - ay) * vy) / (vx * vx + vy * vy || 1)));
+      dd = Math.hypot(ax + vx * t - x, ay + vy * t - y);
+      if (dd < bd) { bd = dd; best = l; }
+    }
+    return best;
+  }
+  cv.addEventListener('mousemove', function (ev) {
+    NJ.hover = pick(ev); var l = NJ.hover ? null : pickLink(ev);
+    NJ.hoverLink = l && l.tech ? l : null; cv.style.cursor = NJ.hover ? 'pointer' : 'default';
+  });
+  cv.addEventListener('mouseleave', function () { NJ.hover = null; NJ.hoverLink = null; });
   NJ.onSel = [];
   NJ.setNode = function (id) { NJ.sel = id; for (var i = 0; i < NJ.onSel.length; i++) NJ.onSel[i](id); };
 

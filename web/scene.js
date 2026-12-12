@@ -3,7 +3,7 @@
   'use strict';
   var COL = { ok: '#39ff88', doubt: '#ffb020', hostile: '#ff3355', ejected: '#5b6672', courier: '#4cc9ff' };
   var TXT = '#cfe8ff', FONT = 'ui-monospace, Menlo, Consolas, monospace', TAU = Math.PI * 2;
-  var DASH = [12, 9], NODASH = [], RING = [4, 5];
+  var DASH = [12, 9], NODASH = [], RING = [4, 5], DOTS = [2, 6], FORGE = '#ff4dd2';
   NJ.COL = COL;
   function halo(c, t, x, y) {
     c.lineJoin = 'round'; c.lineWidth = 4; c.strokeStyle = '#05080d'; c.strokeText(t, x, y); c.fillText(t, x, y);
@@ -22,17 +22,20 @@
     for (i = 0; i < NJ.links.length; i++) {
       l = NJ.links[i]; if (l.kind === 'backbone') continue;
       if (!l.active) continue;
-      c.globalAlpha = (l.a.role === 'courier' || l.b.role === 'courier') ? 0.9 : 1;
+      c.globalAlpha = l.courier ? 0.9 : 1;
+      c.setLineDash(l.courier ? DOTS : NODASH);
       c.strokeStyle = 'rgba(76,201,255,0.28)'; c.lineWidth = 1.4;
+      if (l === NJ.hoverLink) { c.strokeStyle = '#cfe8ff'; c.lineWidth = 3; }
       c.beginPath(); c.moveTo(NJ.MX + l.a.x, NJ.MY + l.a.y); c.lineTo(NJ.MX + l.b.x, NJ.MY + l.b.y); c.stroke();
     }
+    c.setLineDash(NODASH);
     for (i = 0; i < NJ.links.length; i++) {
       l = NJ.links[i]; if (l.kind !== 'backbone') continue;
       a = l.a; b = l.b;
       c.globalAlpha = NJ.bo >= 1 ? 0.45 : d * NJ.bbAlpha;
       c.setLineDash(NJ.bo < 1 ? DASH : RING);
       c.lineDashOffset = -now / 35;
-      c.strokeStyle = NJ.bo < 1 ? '#ffd166' : '#5b6672'; c.shadowColor = '#ffb020'; c.shadowBlur = NJ.bo < 1 ? 12 : 0; c.lineWidth = NJ.bo < 1 ? 3 : 1.5;
+      c.strokeStyle = l === NJ.hoverLink ? '#ffffff' : NJ.bo < 1 ? '#ffd166' : '#5b6672'; c.shadowColor = '#ffb020'; c.shadowBlur = NJ.bo < 1 ? 12 : 0; c.lineWidth = NJ.bo < 1 ? 3 : 1.5;
       c.beginPath(); c.moveTo(NJ.MX + a.x, NJ.MY + a.y); c.lineTo(NJ.MX + b.x, NJ.MY + b.y); c.stroke();
     }
     c.setLineDash(NODASH); c.shadowBlur = 0; c.globalAlpha = 1;
@@ -64,9 +67,10 @@
     for (i = 0; i < NJ.packets.length; i++) {
       p = NJ.packets[i]; f = (NJ.simT - p.sent) / Math.max(0.5, p.arrive - p.sent);
       if (f < 0 || f > 1) continue;
+      if (p.forged && f > 0.84) { if (now - (p.to.rejAt || -1e9) > 2500) p.to.rejAt = now; continue; }
       ax = NJ.MX + p.from.x; ay = NJ.MY + p.from.y; dx = (p.to.x - p.from.x); dy = (p.to.y - p.from.y);
-      col = p.tampered ? COL.hostile : (PCOL[p.type] || '#fff');
-      al = p.tampered ? 0.45 + 0.55 * (Math.sin(now / 38 + i * 2.3) > -0.2 ? 1 : 0.1) : 1;
+      col = p.forged ? FORGE : p.tampered ? COL.hostile : (PCOL[p.type] || '#fff');
+      al = (p.tampered || p.forged) ? 0.45 + 0.55 * (Math.sin(now / 38 + i * 2.3) > -0.2 ? 1 : 0.1) : 1;
       c.strokeStyle = col; c.fillStyle = col; c.shadowColor = col; c.shadowBlur = 12;
       for (j = 0; j < 4; j++) {
         e0 = ease(f - 0.3 + j * 0.075); e1 = ease(f - 0.3 + (j + 1) * 0.075);
@@ -77,6 +81,11 @@
       c.globalAlpha = al; c.beginPath(); c.arc(bx, by, (p.type === 'REVOCATION' ? 6 : 4.4) * u, 0, TAU); c.fill();
       c.shadowBlur = 0; c.fillStyle = '#fff'; c.globalAlpha = al * 0.9;
       c.beginPath(); c.arc(bx, by, 2 * u, 0, TAU); c.fill();
+      if (p.encrypted) {
+        c.fillStyle = col; c.strokeStyle = col; c.globalAlpha = al * 0.95; c.lineWidth = 1.3 * u;
+        c.beginPath(); c.arc(bx + 8 * u, by - 11 * u, 2.3 * u, Math.PI, TAU); c.stroke(); c.fillRect(bx + 5 * u, by - 11 * u, 6 * u, 4.6 * u);
+      }
+      if (p.forged) { c.fillStyle = FORGE; c.font = 'bold ' + 9 * u + 'px ' + FONT; c.textAlign = 'left'; c.textBaseline = 'middle'; c.globalAlpha = al; c.fillText('FORGED', bx + 8 * u, by + 9 * u); }
       if (p.tampered) {
         c.strokeStyle = '#ffb020'; c.lineWidth = 1.4; fl = Math.floor(now / 70);
         for (k = 0; k < 3; k++) {
@@ -132,6 +141,13 @@
       c.strokeStyle = COL.hostile; c.lineWidth = 1.6; c.setLineDash(RING);
       c.beginPath(); c.arc(x, y, r + 13, 0, TAU); c.stroke(); c.setLineDash(NODASH);
     }
+    age = (now - (n.rejAt || -1e9)) / 1800;
+    if (age >= 0 && age < 1) {
+      c.strokeStyle = FORGE; c.lineWidth = 3; c.globalAlpha = (1 - age) * (Math.sin(now / 45) > -0.3 ? 1 : 0.35); c.shadowColor = FORGE; c.shadowBlur = 10;
+      c.beginPath(); c.arc(x, y, r + 12 + age * 14, 0, TAU);
+      c.moveTo(-(r + 9) * 0.72, -(r + 9) * 0.72); c.lineTo((r + 9) * 0.72, (r + 9) * 0.72); c.moveTo((r + 9) * 0.72, -(r + 9) * 0.72); c.lineTo(-(r + 9) * 0.72, (r + 9) * 0.72);
+      c.stroke(); c.shadowBlur = 0;
+    }
     if (n.assessor) {
       c.strokeStyle = '#ffd166'; c.lineWidth = 2.4; c.globalAlpha = 0.95; c.shadowColor = '#ffd166'; c.shadowBlur = 14;
       c.beginPath(); c.arc(x, y, r + 17 + 2 * Math.sin(now / 300), 0, TAU); c.stroke(); c.shadowBlur = 0;
@@ -144,7 +160,7 @@
     c.textAlign = 'center'; c.textBaseline = 'top';
     for (i = 0; i < NJ.dn.length; i++) {
       n = NJ.dn[i];
-      if (!(NJ.god || n.role === 'hq' || n.role === 'courier' || n.leader || n.state !== 'ok' || n.off || n.assessor || n.id === NJ.sel || n.id === NJ.hover)) continue;
+      if (!(NJ.god || n.role === 'hq' || n.role === 'courier' || n.leader || n.state !== 'ok' || n.off || n.assessor || NJ.nowMs - (n.rejAt || -1e9) < 1800 || n.id === NJ.sel || n.id === NJ.hover)) continue;
       c.save(); c.translate(NJ.MX + n.x, NJ.MY + n.y); c.scale(NJ.view.ui, NJ.view.ui);
       c.globalAlpha = n.state === 'ejected' ? 0.55 : n.role === 'hq' ? d : Math.max(d, 0.85);
       c.font = (n.role === 'hq' ? 'bold 17px ' : n.leader ? 'bold 14px ' : '13px ') + FONT;
@@ -160,6 +176,9 @@
       if (n.hqDown || n.assessor || (n.off && n.state !== 'ejected')) {
         c.font = 'bold 11px ' + FONT; c.fillStyle = n.assessor ? '#ffd166' : n.hqDown ? COL.hostile : COL.ejected; c.globalAlpha = 1;
         halo(c, n.hqDown ? 'HQ DOWN' : n.assessor ? 'ASSESSOR' : 'OFFLINE', 0, n.r + 28);
+      }
+      if (NJ.nowMs - (n.rejAt || -1e9) < 1800) {
+        c.font = 'bold 11px ' + FONT; c.fillStyle = FORGE; c.globalAlpha = 1; halo(c, 'FORGED, REJECTED', 0, -(n.r + 26));
       }
       if (n.state === 'ejected') {
         c.font = 'bold 11px ' + FONT; c.fillStyle = COL.hostile; c.globalAlpha = 0.9;
@@ -195,6 +214,7 @@
 
   NJ.draw = function (c, now) {
     var d = 1 - 0.65 * NJ.bo, i;
+    NJ.nowMs = now;
     var v = NJ.view;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, c.canvas.width, c.canvas.height);
@@ -211,5 +231,10 @@
       c.beginPath(); c.arc(NJ.MX + sn.x, NJ.MY + sn.y, (sn.r + 20) * v.ui, 0, TAU); c.stroke(); c.setLineDash(NODASH);
     }
     drawCheckpoints(c, now, d);
+    if (NJ.hoverLink) {
+      var hl = NJ.hoverLink, u = NJ.view.ui;
+      c.save(); c.translate(NJ.MX + (hl.a.x + hl.b.x) / 2, NJ.MY + (hl.a.y + hl.b.y) / 2 - 12); c.scale(u, u);
+      c.textAlign = 'center'; c.textBaseline = 'bottom'; c.font = 'bold 12px ' + FONT; c.fillStyle = '#cfe8ff'; halo(c, hl.tech, 0, 0); c.restore();
+    }
   };
 })();
