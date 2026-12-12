@@ -4,7 +4,7 @@ import json
 import re
 from pathlib import Path
 
-from server import adapter
+from server import adapter, autoplay
 
 FPS = 20
 MAX_EVENTS = 60      # per frame per client (Amendment 1)
@@ -23,6 +23,7 @@ class Runner:
         self.engine = adapter.new_engine()
         self.speed = 1
         self.paused = False
+        self.script_i = 0         # next autoplay entry
         self.acc = 0.0            # fractional ticks carried between frames
         self.replay = None        # list of snapshot dicts while replaying
         self.replay_name = None
@@ -52,6 +53,8 @@ class Runner:
             self.acc -= n
             if n:
                 self.engine.step(n)
+                if self.engine.autoplay:
+                    self.script_i = autoplay.run_due(self.engine, self.script_i)
                 self._ingest(adapter.drain_events(self.engine))
         snap = adapter.snapshot(self.engine)
         snap["t"] = round(snap["t"] + self.acc, 2)
@@ -157,6 +160,7 @@ class Runner:
             raise CmdError("seed must be an integer")
         self.engine = adapter.new_engine(seed)
         self.acc = 0.0
+        self.script_i = 0
         self.paused = False
         self.replay = None
         self.replay_name = None
@@ -166,6 +170,8 @@ class Runner:
         v = b.get("value", b.get("on", True))
         if not isinstance(v, bool):
             raise CmdError("autoplay value must be true or false")
+        if v and not self.engine.autoplay:
+            self.script_i = autoplay.first_due_index(self.engine.t)
         self.engine.set_autoplay(v)
 
     def _cmd_replay(self, b):
