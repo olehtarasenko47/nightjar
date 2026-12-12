@@ -12,6 +12,14 @@
   });
 
   NJ.onEvent.push(function (e) { if (chips[e.stage]) hit[e.stage] = true; });
+  var PROBLEM = { direction: 'What do we need to know, and who can observe it?', collection: 'Which sources can we trust to observe?',
+    processing: 'Which reports are genuine, and how reliable?', analysis: 'What do conflicting reports add up to?',
+    dissemination: 'How does the answer reach everyone, even offline?', feedback: 'Did we get it right? Trust is updated.' };
+  var tag = document.getElementById('stagetag'), tagStage = '';
+  NJ.onSnap.push(function (s) {
+    var st = s.cycle && s.cycle.stage;
+    if (st && PROBLEM[st] && st !== tagStage) { tagStage = st; tag.classList.add('on'); tag.firstChild.textContent = st.toUpperCase(); tag.lastChild.textContent = PROBLEM[st]; }
+  });
   NJ.onSnap.push(function (s) {
     var cy = s.cycle || {}, cn = cy.counts || {}, k, st = cy.stage;
     for (k in chips) {
@@ -50,5 +58,19 @@
     h += '</table><button id="restart">RESTART</button>';
     card.innerHTML = h; card.classList.add('on');
     document.getElementById('restart').onclick = function () { card.classList.remove('on'); done = false; NJ.cmd({ cmd: 'reset' }); };
+  });
+
+  /* tiny legend of link technologies (from links[].tech), encrypted-packet lock */
+  var legend = document.getElementById('legend'), legSig = '';
+  NJ.onSnap.push(function (s) {
+    var seen = {}, h = '', i, l, k, anyEnc = false;
+    for (i = 0; i < NJ.links.length; i++) {
+      l = NJ.links[i]; if (!l.tech) continue;
+      k = l.tech + '|' + (l.kind === 'backbone' ? 'bb' : l.courier ? 'cr' : 'rd');
+      if (!seen[k]) { seen[k] = true; h += '<div><i class="' + (l.kind === 'backbone' ? 'bb' : l.courier ? 'cr' : '') + '"></i>' + l.tech.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</div>'; }
+    }
+    for (i = 0; i < NJ.packets.length; i++) if (NJ.packets[i].encrypted) { anyEnc = true; break; }
+    if (h && (anyEnc || legSig.indexOf('lock') >= 0)) h += '<div><i class="lk">\uD83D\uDD12</i>encrypted bundle</div>';
+    if (h !== legSig) { legSig = h; legend.innerHTML = h; }
   });
 })();

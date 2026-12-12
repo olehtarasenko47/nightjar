@@ -13,14 +13,20 @@
       <div id="rowA">
         <div id="brand"><b>NIGHTJAR</b><span>RESISTANCE MESH · MANCHESTER</span></div>
         <div id="clock"><span id="tnow">T+0</span><span id="pausetag"></span><span id="feed">MOCK FEED</span></div>
-        <div id="dials">
-          <div class="dial"><canvas id="dOn"></canvas></div>
-          <div id="delta"><small>DELTA</small><b id="dval">--</b></div>
-          <div class="dial"><canvas id="dOff"></canvas></div>
+        <div id="stagetag"><b></b><span></span></div>
+        <div id="caption" class="cap"><i></i><span></span></div>
+      </div>
+      <div id="score">
+        <div class="tile dials" data-tag="ANALYTICAL VALUE">
+          <div class="tag">ANALYTICAL VALUE</div>
+          <div class="dialrow">
+            <div class="dial"><canvas id="dOn"></canvas></div>
+            <div id="delta"><small>TRUST EFFECT</small><b id="dval">-</b></div>
+            <div class="dial"><canvas id="dOff"></canvas></div>
+          </div>
         </div>
       </div>
       <div id="ribbon"></div>
-      <div id="caption" class="cap"><i></i><span></span></div>
     </header>
     <div id="body">
       <div id="left"><div id="trust"></div></div>
@@ -30,6 +36,7 @@
         <div id="ejbanner"></div>
         <div id="endcard"></div>
         <div id="linklost"></div>
+        <div id="legend"></div>
         <div id="notice"></div>
         <div id="toast"></div>
       </div>
@@ -38,14 +45,14 @@
   </div>
   <aside id="side">
     <div id="tabs">
-      <button class="tab on" data-tab="log">LOG</button>
+      <button class="tab on" data-tab="log">AUDIT TRAIL</button>
       <button class="tab" data-tab="assess">ASSESSMENTS <i id="acount"></i></button>
-      <button class="tab" data-tab="trustTab" id="trustTabBtn">TRUST</button>
       <button id="hide" title="collapse (L)">&#9656;</button>
     </div>
     <section id="tab-log" class="pane on">
       <div id="logbar">
-        <div class="row1"><b>ACTIVITY LOG</b><span id="logstat"></span><span id="modebtn" class="chip on" title="toggle simple / all events">IMPORTANT ONLY</span></div>
+        <div class="row1"><b>AUDIT TRAIL</b><span id="logstat"></span></div>
+        <div class="row2"><span id="modebtn" class="chip on" title="important events first, or everything">IMPORTANT ONLY</span><span id="dlbtn" class="chip" title="save every event as JSON">&#8681; DOWNLOAD JSON</span></div>
         <div id="chips"></div>
         <div id="nodef"></div>
       </div>
@@ -64,6 +71,7 @@
 <script src="app.js"></script>
 <script src="log.js"></script>
 <script src="controls.js"></script>
+<script src="score.js"></script>
 <script src="dials.js"></script>
 <script src="hud.js"></script>
 <script src="assess.js"></script>

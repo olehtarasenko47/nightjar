@@ -1,7 +1,7 @@
 /* Two ACCURACY dials (trust ON / OFF) with animated needles and the delta between them. */
 (function () {
   'use strict';
-  var W = 150, H = 68, CX = 75, CY = 54, R = 32, PI = Math.PI;
+  var W = 132, H = 76, CX = 66, CY = 54, R = 36, PI = Math.PI;
   var dialOn = mk('dOn', 'ACCURACY, TRUST ON', '#39ff88'), dialOff = mk('dOff', 'ACCURACY, TRUST OFF', '#ff3355');
   var dval = document.getElementById('dval'), dsub = null;
 
@@ -15,7 +15,7 @@
   function draw(d) {
     var c = d.c, v = d.cur, a, i, x, y, col = d.tgt == null ? '#5b6672' : zone(v);
     c.setTransform(d.dpr, 0, 0, d.dpr, 0, 0); c.clearRect(0, 0, W, H);
-    c.textAlign = 'center'; c.font = '9px ui-monospace, Menlo, Consolas, monospace'; c.fillStyle = '#6b8ba6';
+    c.textAlign = 'center'; c.font = '9px ui-monospace, Menlo, Consolas, monospace'; c.fillStyle = '#9fb4c7';
     c.fillText(d.label, CX, 9);
     c.lineWidth = 7; c.lineCap = 'butt';
     [[0, 0.5, '#ff3355'], [0.5, 0.8, '#ffb020'], [0.8, 1, '#39ff88']].forEach(function (z) {
@@ -35,8 +35,8 @@
     c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.shadowColor = col; c.shadowBlur = 10; c.lineCap = 'round';
     c.beginPath(); c.moveTo(CX, CY); c.lineTo(x, y); c.stroke(); c.shadowBlur = 0;
     c.fillStyle = '#cfe8ff'; c.beginPath(); c.arc(CX, CY, 3.5, 0, PI * 2); c.fill();
-    c.fillStyle = col; c.font = 'bold 15px ui-monospace, Menlo, Consolas, monospace';
-    c.fillText(d.tgt == null ? "--" : Math.round(v * 100) + "%", CX, 66);
+    c.fillStyle = col; c.font = 'bold 18px ui-monospace, Menlo, Consolas, monospace';
+    c.fillText(d.tgt == null ? "-" : Math.round(v * 100) + "%", CX, 73);
   }
 
   NJ.onSnap.push(function (s) {
@@ -50,7 +50,7 @@
   NJ.onFrame.push(function (ms, dt) {
     var f = Math.min(1, dt * 3), d, v, i, ds = [dialOn, dialOff];
     for (i = 0; i < 2; i++) { d = ds[i]; if (d.tgt != null) d.cur += (d.tgt - d.cur) * f; draw(d); }
-    if (dialOn.tgt == null || dialOff.tgt == null) { dval.textContent = '--'; dval.style.color = ''; }
+    if (dialOn.tgt == null || dialOff.tgt == null) { dval.textContent = '-'; dval.style.color = ''; }
     else {
       v = Math.round((dialOn.tgt - dialOff.tgt) * 100);
       dval.textContent = (v > 0 ? '+' : '') + v + ' pts'; dval.style.color = v > 0 ? '#39ff88' : v < 0 ? '#ff3355' : '#cfe8ff';

@@ -23,9 +23,7 @@
     btn.classList.toggle('on', on); btn.textContent = on ? 'SOUND ON' : 'SOUND OFF';
     if (on) tone(880, 0, 0.1, 0.06);
   }
-  btn = document.createElement('button'); btn.className = 'btn'; btn.textContent = 'SOUND OFF'; btn.title = 'M: audio blips (off by default)';
-  btn.onclick = toggle;
-  var g = document.querySelector('#controls .grp:last-child'); if (g) g.appendChild(btn);
+  btn = document.createElement('span');   // no button on screen: press M
   NJ.onEvent.push(blip);
   window.addEventListener('keydown', function (ev) { if ((ev.key === 'm' || ev.key === 'M') && !ev.ctrlKey && !ev.metaKey && ev.target.tagName !== 'SELECT') toggle(); });
 })();

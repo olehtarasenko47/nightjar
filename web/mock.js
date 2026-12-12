@@ -18,11 +18,12 @@
   var LEADER = { A: 'A1', B: 'B1', C: 'C1' };
   var DEF = { A3: { kind: 'tamperer', start: 100, ej: 150 }, B2: { kind: 'liar', start: 150, ej: 188 },
     C3: { kind: 'sleeper', start: 330, ej: 405 } };
+  var DEFSP = [{ t: 265, from: 'B3', to: 'B1' }, { t: 395, from: 'C4', to: 'C1' }];
   var S;
 
   function reset() {
     S = { t: 0, speed: 3, paused: false, view: 'on', autoplay: true, manual: null, extra: [],
-      script: JSON.parse(JSON.stringify(DEF)), sent: {} };
+      script: JSON.parse(JSON.stringify(DEF)), sent: {}, hqDown: null, offline: {}, spoofs: JSON.parse(JSON.stringify(DEFSP)) };
   }
   reset();
 
@@ -96,16 +97,19 @@
       if (!dark) cand.push(['HQ', 'A1'], ['HQ', 'B1'], ['HQ', 'C1']);
       for (k = 0; k < 4; k++) {
         var p = cand[Math.floor(h(s * 13 + k + 1) * cand.length)];
-        if (!p || (ejectedAt(p[0], s) || ejectedAt(p[1], s))) continue;
+        if (!p || (ejectedAt(p[0], s) || ejectedAt(p[1], s)) || S.offline[p[0]] || S.offline[p[1]] || (hqGone(s) && (p[0] === 'HQ' || p[1] === 'HQ'))) continue;
         var rev = h(s * 17 + k) < 0.5, r2 = h(s * 29 + k);
         out.push({ id: 'p' + s + '_' + k, from: rev ? p[1] : p[0], to: rev ? p[0] : p[1],
           type: r2 < 0.6 ? 'REPORT' : r2 < 0.75 ? 'TASKING' : r2 < 0.9 ? 'ASSESSMENT' : 'REPORT',
-          sent: s, arrive: s + 2, tampered: false });
+          sent: s, arrive: s + 2, tampered: false, encrypted: !(r2 >= 0.6 && r2 < 0.75) });
       }
       var a3 = S.script.A3;
       if (a3 && a3.kind === 'tamperer' && s >= a3.start && s < a3.ej && s % 3 === 0 && S.view === 'on')
         out.push({ id: 'x' + s, from: 'A3', to: s % 6 ? 'A1' : 'A2', type: 'REPORT', sent: s, arrive: s + 2, tampered: true });
     }
+    S.spoofs.forEach(function (sp) {
+      if (t >= sp.t && t < sp.t + 3) out.push({ id: 'f' + sp.t, from: sp.from, to: sp.to, type: 'REPORT', sent: sp.t, arrive: sp.t + 3, tampered: false, forged: true, encrypted: false });
+    });
     if (S.view === 'on') Object.keys(S.script).forEach(function (id) {
       var sc = S.script[id];
       if (t < sc.ej || t > sc.ej + 6) return;
@@ -147,6 +151,10 @@
     E(200, 'dissemination', 'BLACKOUT: backbone down, clusters isolated, couriers carry bundles', 'HQ', 'alert', 'blackout', true);
     E(212, 'dissemination', 'K1 picked up 3 bundles at A1', 'K1', 'info', 'info', true);
     E(246, 'dissemination', 'K1 delivered 3 reports to HQ by courier', 'K1', 'ok', 'info', true);
+    E(268, 'processing', 'Forged message claiming to be from B3 rejected by B1: signature does not match', 'B1', 'alert', 'forged', true,
+      'The author signature was not made with B3\u2019s key, so the message was dropped at the first hop');
+    E(398, 'processing', 'Forged message claiming to be from C4 rejected by C1: signature does not match', 'C1', 'alert', 'forged', true,
+      'The author signature was not made with C4\u2019s key, so the message was dropped at the first hop');
     E(320, 'dissemination', 'Backbone restored, links re-synced', 'HQ', 'ok', 'blackout', true);
     E(350, 'analysis', 'C3 report r_9d on CP6 contradicted by quorum', 'C3', 'alert', 'evidence', true);
     E(372, 'feedback', 'C1 trust in C3 fell to 0.41 (was 0.90)', 'C3', 'warn', 'evidence', true);
@@ -166,6 +174,22 @@
     return ev;
   })();
 
+  function hqGone(t) { return S.hqDown !== null && t >= S.hqDown; }
+  function evidence(k, t0, cpi, verdict, on) {
+    var rs = REPORTERS[TASK_CP[k - 1]], tr = truth(cpi, t0), out = [], cl = {}, tot = 0, cnt = {};
+    rs.forEach(function (r) {
+      var sc = S.script[r], lie = sc && t0 + 10 >= sc.start && t0 + 10 < sc.ej && sc.kind !== 'tamperer', T = on ? trustOf(r, t0 + 10, IDS.indexOf(r)) : 1;
+      var v = lie ? (tr === 'CLEAR' ? 'CONVOY' : 'CLEAR') : tr;
+      out.push({ a: r, v: v, T: T, w: T * T }); cl[r.charAt(0)] = (cl[r.charAt(0)] || 0) + T * T; cnt[v] = (cnt[v] || 0) + 1;
+    });
+    out.forEach(function (o) { var c = cl[o.a.charAt(0)]; if (on && c > 1) o.w /= c; tot += o.w; });
+    return out.map(function (o) {
+      var share = Math.min(0.4, o.w / tot), L = o.T >= 0.85 ? 'A' : o.T >= 0.7 ? 'B' : o.T >= 0.5 ? 'C' : o.T >= 0.35 ? 'D' : o.T >= 0.2 ? 'E' : 'F';
+      var note = !on ? 'counted equally (trust OFF)' : o.v !== verdict ? 'contradicted by the quorum: down-weighted, trust ' + o.T.toFixed(2)
+        : o.T < 0.35 ? 'trust only ' + o.T.toFixed(2) + ', being ejected' : share >= 0.4 ? 'share capped at 40% of total weight' : 'corroborated by ' + (cnt[o.v] - 1) + ' other source(s)';
+      return { author: o.a, value: o.v, weight: Math.round(share * 100) / 100, grade: L + (o.v !== verdict ? 5 : cnt[o.v] >= 3 ? 1 : cnt[o.v] === 2 ? 2 : 3), note: note };
+    });
+  }
   function assessments(t) {
     var out = [];
     for (var k = 1; k <= 12; k++) {
@@ -177,7 +201,8 @@
       out.push({ task_id: 'T' + k, checkpoint: 'CP' + (cpi + 1), value: on ? onV : offV,
         confidence: on ? (onOk ? 0.8 + 0.15 * h(k) : 0.58) : 0.7 + 0.2 * h(k + 9), grade: GRADES[k - 1],
         correct: on ? onOk : offOk, rev: k === 4 ? 2 : 1,
-        mode_on: { value: onV, correct: onOk }, mode_off: { value: offV, correct: offOk } });
+        mode_on: { value: onV, correct: onOk }, mode_off: { value: offV, correct: offOk },
+        evidence: evidence(k, t0, cpi, on ? onV : offV, on) });
     }
     return out;
   }
@@ -198,13 +223,14 @@
         cluster: cour || id === 'HQ' ? '' : id.charAt(0), leader: id.charAt(1) === '1' && !cour,
         state: ej ? 'ejected' : tc >= 0.6 ? 'ok' : tc >= 0.35 ? 'doubt' : 'hostile',
         truth_behaviour: sc && t >= sc.start ? (sc.kind === 'sleeper' ? 'sleeper' : sc.kind) : 'honest',
-        trust_hq: Math.min(1, tr + 0.03), trust_consensus: tc, ejected: ej,
+        trust_hq: Math.min(1, tr + 0.03), trust_consensus: tc, ejected: ej, online: !S.offline[id] && !(id === 'HQ' && hqGone(t)),
         store: Math.floor((cour ? 8 : 4) + (cour ? 3 : 2.5) * (1 + Math.sin(t / 9 + k))) });
     }
     var links = radioAt(t).map(function (p) {
-      return { a: p[0], b: p[1], kind: 'radio', active: !ejectedAt(p[0], t) && !ejectedAt(p[1], t) };
+      var cour = p[0].charAt(0) === 'K' || p[1].charAt(0) === 'K';
+      return { a: p[0], b: p[1], kind: 'radio', tech: cour ? 'Courier, store-and-forward' : 'LoRa 868 MHz mesh', active: !ejectedAt(p[0], t) && !ejectedAt(p[1], t) && !S.offline[p[0]] && !S.offline[p[1]] };
     });
-    ['A1', 'B1', 'C1'].forEach(function (l) { links.push({ a: 'HQ', b: l, kind: 'backbone', active: !dark }); });
+    ['A1', 'B1', 'C1'].forEach(function (l) { links.push({ a: 'HQ', b: l, kind: 'backbone', tech: 'Fibre backbone', active: !dark && !hqGone(t) }); });
     var evs = EV.filter(function (e) { return e.t <= t && (!e.auto || (S.autoplay && on)); })
       .concat(S.extra.filter(function (e) { return e.t <= t; })).sort(function (a, b) { return a.t - b.t || a.seq - b.seq; });
     var counts = { direction: 0, collection: 0, processing: 0, analysis: 0, dissemination: 0, feedback: 0 };
@@ -213,14 +239,20 @@
     Object.keys(S.script).forEach(function (id) {
       if (t >= S.script[id].ej) { ej.push(id); tte[id] = S.script[id].ej - S.script[id].start; }
     });
-    var dl = dark ? 0.22 : 0;
+    var dl = dark ? 0.22 : 0, extra = { graded: 0, processed: 0, flagged: 0, post: null }, post = [];
+    all.forEach(function (a) { extra.graded += a.evidence.length; if (S.hqDown !== null && 5 + 45 * (parseInt(a.task_id.slice(1), 10) - 1) + 40 > S.hqDown) post.push(a.mode_on.correct ? 1 : 0); });
+    evs.forEach(function (e) { if (e.stage === 'processing') extra.processed++; if (e.severity === 'alert' || e.severity === 'warn') extra.flagged++; });
+    extra.processed += extra.graded; if (post.length) extra.post = post.reduce(function (x, y) { return x + y; }, 0) / post.length;
     return { v: 1, t: Math.round(t * 100) / 100, speed: S.speed, blackout: dark, mode: 'pair',
       world: { w: 1000, h: 700, checkpoints: CPS.map(function (c, i) { return { id: c.id, x: c.x, y: c.y, truth: truth(i, t) }; }) },
       nodes: nodes, links: links, packets: packetsAt(t), events: evs,
       cycle: { stage: evs.length ? evs[evs.length - 1].stage : 'direction', counts: counts },
       assessments: all.slice(-8),
+      authority: { hq: hqGone(t) ? 'down' : 'up', assessor: hqGone(t) && t >= S.hqDown + 30 ? 'A1' : 'HQ' },
       metrics: {
-        on: { accuracy_rolling: aOn.rolling, accuracy_total: aOn.total, delivery_ratio: 0.84 - dl + 0.03 * Math.sin(t / 23),
+        on: { forged_rejected: S.spoofs.filter(function (sp) { return t >= sp.t + 3; }).length, graded: extra.graded, audit: evs.length,
+          overload: { processed: extra.processed, flagged: extra.flagged }, accuracy_post_hq_loss: extra.post,
+          accuracy_rolling: aOn.rolling, accuracy_total: aOn.total, delivery_ratio: 0.84 - dl + 0.03 * Math.sin(t / 23),
           median_delay_s: dark ? 62 : 24, ejected: ej, time_to_eject: tte },
         off: { accuracy_rolling: aOff.rolling, accuracy_total: aOff.total, delivery_ratio: 0.83 - dl + 0.03 * Math.sin(t / 19),
           median_delay_s: dark ? 66 : 25, ejected: [], time_to_eject: {} } } };
@@ -235,8 +267,23 @@
     else if (c.cmd === 'speed') S.speed = c.value > 0 ? c.value : S.speed;
     else if (c.cmd === 'view') S.view = c.value;
     else if (c.cmd === 'pause') S.paused = c.value === undefined ? !S.paused : !!c.value;
-    else if (c.cmd === 'autoplay') { S.autoplay = !!c.value; S.script = c.value ? JSON.parse(JSON.stringify(DEF)) : {}; }
+    else if (c.cmd === 'autoplay') { S.autoplay = !!c.value; S.script = c.value ? JSON.parse(JSON.stringify(DEF)) : {}; S.spoofs = c.value ? JSON.parse(JSON.stringify(DEFSP)) : []; }
     else if (c.cmd === 'reset') reset();
+    else if (c.cmd === 'kill_hq') {
+      if (S.hqDown === null) {
+        S.hqDown = S.t; note('HQ taken offline: no central tasking or assessment', 'HQ', 'alert', 'authority', 'direction');
+        S.extra.push({ seq: 100000 + S.extra.length, t: S.t + 30, kind: 'authority', stage: 'direction', node: 'A1', severity: 'ok',
+          text: 'HQ silent for 30 s: A1 (lowest-id live leader) takes over tasking and assessments', why: 'Every node fuses locally; the assessor role passes to the lowest-id live leader' });
+      }
+    } else if (c.cmd === 'spoof') {
+      var f = POS[c.node] ? c.node : 'B3', to = f.charAt(1) === '1' ? 'HQ' : f.charAt(0) + '1';
+      S.spoofs.push({ t: S.t, from: f, to: to });
+      S.extra.push({ seq: 100000 + S.extra.length, t: S.t + 3, kind: 'forged', stage: 'processing', node: to, severity: 'alert',
+        text: 'Forged message claiming to be from ' + f + ' rejected by ' + to + ': signature does not match', why: 'The author signature was not made with ' + f + '\u2019s key' });
+    } else if (c.cmd === 'node_offline' && POS[c.node]) {
+      if (c.value === false) delete S.offline[c.node]; else S.offline[c.node] = true;
+      note(c.node + (c.value === false ? ' is back online' : ' went offline'), c.node, c.value === false ? 'ok' : 'warn', 'node');
+    }
     else if (c.cmd === 'turn' && POS[c.node]) {
       if (c.behaviour === 'honest') delete S.script[c.node];
       else S.script[c.node] = { kind: c.behaviour, start: S.t, ej: S.t + (c.behaviour === 'tamperer' ? 50 : c.behaviour === 'liar' ? 38 : 75) };
