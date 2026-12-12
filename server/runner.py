@@ -7,6 +7,8 @@ from pathlib import Path
 from server import adapter
 
 FPS = 20
+MAX_EVENTS = 60      # per frame per client (Amendment 1)
+LOG_KEEP = 1000      # events retained so late joiners get history
 RECORDED = Path(__file__).resolve().parent.parent / "recorded"
 BEHAVIOURS = ("liar", "tamperer", "sleeper", "honest")
 
@@ -24,14 +26,21 @@ class Runner:
         self.replay = None        # list of snapshot dicts while replaying
         self.replay_name = None
         self.replay_pos = 0.0
-        self.clients = set()
+        self.clients = {}         # websocket -> last event seq delivered
+        self.log = []             # events with seq, oldest first
+        self.seq = 0
+        self.seen = set()         # replay dedup keys
 
     # --- frame production ---
     def frame(self) -> dict:
+        """Advance one frame; the snapshot's events are filled per client in loop()."""
         step = self.speed * 10 / FPS
         if self.replay is not None:
+            old = int(self.replay_pos)
             if not self.paused:
                 self.replay_pos = min(self.replay_pos + step, len(self.replay) - 1)
+            for rec in self.replay[old + 1:int(self.replay_pos) + 1]:
+                self._ingest(rec.get("events") or [], dedup=True)
             snap = dict(self.replay[int(self.replay_pos)])
             snap["t"] = round(snap.get("t", 0) + self.replay_pos % 1, 2)
             snap["speed"] = self.speed
@@ -42,17 +51,54 @@ class Runner:
             self.acc -= n
             if n:
                 self.engine.step(n)
+                self._ingest(adapter.drain_events(self.engine))
         snap = self.engine.snapshot()
         snap["t"] = round(snap["t"] + self.acc, 2)
         return snap
+
+    def _ingest(self, events, dedup=False):
+        """Give events a seq (keep the engine's if present) and append to the log."""
+        for e in events:
+            if dedup:
+                key = e.get("seq") or (e.get("t"), e.get("kind"), e.get("text"), e.get("node"))
+                if key in self.seen:
+                    continue
+                self.seen.add(key)
+            e = dict(e)
+            seq = e.get("seq")
+            if not isinstance(seq, int) or seq <= self.seq:
+                seq = self.seq + 1
+            e["seq"] = self.seq = seq
+            self.log.append(e)
+        del self.log[:-LOG_KEEP]
+
+    def _pending(self, ws) -> list:
+        """Up to MAX_EVENTS events this client has not been sent; advances its cursor."""
+        if not self.log:
+            return []
+        first = self.log[0]["seq"]
+        i = max(self.clients[ws] + 1 - first, 0)
+        out = self.log[i:i + MAX_EVENTS]
+        if out:
+            self.clients[ws] = out[-1]["seq"]
+        return out
+
+    def _clear_log(self):
+        self.log, self.seq, self.seen = [], 0, set()
+        for ws in self.clients:
+            self.clients[ws] = 0
 
     async def loop(self):
         loop = asyncio.get_running_loop()
         nxt = loop.time()
         while True:
-            text = json.dumps(self.frame(), separators=(",", ":"))
+            snap = self.frame()
             if self.clients:
-                await asyncio.gather(*(self._send(ws, text) for ws in list(self.clients)))
+                texts = []
+                for ws in list(self.clients):
+                    snap["events"] = self._pending(ws)
+                    texts.append((ws, json.dumps(snap, separators=(",", ":"))))
+                await asyncio.gather(*(self._send(ws, t) for ws, t in texts))
             nxt += 1 / FPS
             delay = nxt - loop.time()
             if delay < -1:            # fell far behind: resync, don't burst
@@ -63,7 +109,7 @@ class Runner:
         try:
             await ws.send_text(text)
         except Exception:
-            self.clients.discard(ws)
+            self.clients.pop(ws, None)
 
     # --- commands (section 10) ---
     def command(self, body: dict) -> dict:
@@ -114,6 +160,7 @@ class Runner:
         self.paused = False
         self.replay = None
         self.replay_name = None
+        self._clear_log()
 
     def _cmd_autoplay(self, b):
         v = b.get("value", b.get("on", True))
@@ -125,6 +172,7 @@ class Runner:
         name = b.get("name")
         if name in (None, "", "live"):
             self.replay, self.replay_name = None, None
+            self._clear_log()
             return
         if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", name):
             raise CmdError("bad replay name")
@@ -135,3 +183,5 @@ class Runner:
         if not frames:
             raise CmdError(f"empty recording: {name}")
         self.replay, self.replay_name, self.replay_pos = frames, name, 0.0
+        self._clear_log()
+        self._ingest(frames[0].get("events") or [], dedup=True)
