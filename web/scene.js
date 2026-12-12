@@ -5,6 +5,9 @@
   var TXT = '#cfe8ff', FONT = 'ui-monospace, Menlo, Consolas, monospace', TAU = Math.PI * 2;
   var DASH = [12, 9], NODASH = [], RING = [4, 5];
   NJ.COL = COL;
+  function halo(c, t, x, y) {
+    c.lineJoin = 'round'; c.lineWidth = 4; c.strokeStyle = '#05080d'; c.strokeText(t, x, y); c.fillText(t, x, y);
+  }
 
   NJ.nodeColor = function (n) {
     if (n.state === 'ejected') return COL.ejected;
@@ -107,6 +110,20 @@
     c.beginPath(); c.arc(x, y, r + 7, 0, TAU); c.stroke();
     c.strokeStyle = col; c.lineWidth = 3;
     c.beginPath(); c.arc(x, y, r + 7, -Math.PI / 2, -Math.PI / 2 + TAU * n.gv); c.stroke();
+    if (ej) {
+      c.strokeStyle = COL.hostile; c.lineWidth = 2.6; c.globalAlpha = 0.9; c.shadowColor = COL.hostile; c.shadowBlur = 8;
+      c.beginPath(); c.arc(x, y, r + 11, 0, TAU); c.moveTo(-(r + 15) * 0.72, (r + 15) * 0.72); c.lineTo((r + 15) * 0.72, -(r + 15) * 0.72); c.stroke(); c.shadowBlur = 0;
+    }
+    age = (now - (n.ejAt || -1e9)) / 2000;
+    if (age >= 0 && age < 1) {
+      for (var w = 0; w < 3; w++) {
+        var a2 = age - w * 0.18;
+        if (a2 <= 0) continue;
+        c.strokeStyle = COL.hostile; c.globalAlpha = (1 - a2) * 0.85; c.lineWidth = 3.5 * (1 - a2) + 1;
+        c.beginPath(); c.arc(x, y, r + 10 + a2 * 110, 0, TAU); c.stroke();
+      }
+    }
+    c.globalAlpha = 1;
     if (n.role === 'courier' && !ej) {
       c.strokeStyle = col; c.lineWidth = 1.4; c.setLineDash(RING); c.lineDashOffset = -now / 60;
       c.beginPath(); c.arc(x, y, r + 13, 0, TAU); c.stroke(); c.setLineDash(NODASH);
@@ -129,11 +146,15 @@
       c.fillStyle = TXT;
       if (n.role === 'courier') {
         c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = COL.courier; c.font = 'bold 13px ' + FONT;
-        c.fillText(n.id + ' [' + n.store + ']', n.r + 20, 0); c.textAlign = 'center'; c.textBaseline = 'top';
-      } else c.fillText(n.id, 0, n.r + 12);
+        halo(c, n.id + ' [' + n.store + ']', n.r + 20, 0); c.textAlign = 'center'; c.textBaseline = 'top';
+      } else halo(c, n.id, 0, n.r + 12);
       if (NJ.god && n.truth && n.truth !== 'honest') {
         c.font = 'bold 11px ' + FONT; c.fillStyle = COL.hostile;
-        c.fillText(n.truth.toUpperCase(), 0, n.r + 28);
+        halo(c, n.truth.toUpperCase(), 0, n.r + (n.state === 'ejected' ? 42 : 28));
+      }
+      if (n.state === 'ejected') {
+        c.font = 'bold 11px ' + FONT; c.fillStyle = COL.hostile; c.globalAlpha = 0.9;
+        halo(c, n.tte != null ? 'EJECTED T+' + n.tte + 's' : 'EJECTED', 0, n.r + 28);
       }
       c.restore();
     }
@@ -155,8 +176,9 @@
         c.strokeStyle = '#ffd166'; c.globalAlpha = (1 - age) * 0.9; c.lineWidth = 2.5;
         c.beginPath(); c.arc(x, y, 14 + age * 46, 0, TAU); c.stroke(); c.globalAlpha = d * 0.8;
       }
-      c.fillStyle = TXT; c.fillText(p.id, x, y + s + 3);
-      if (NJ.god) { c.fillStyle = COL.doubt; c.fillText(p.truth || '', x, y + s + 17); }
+      c.fillStyle = TXT; c.textAlign = 'left'; c.textBaseline = 'middle'; halo(c, p.id, x + s + 5, y);
+      if (NJ.god) { c.fillStyle = COL.doubt; halo(c, p.truth || '', x + s + 5, y + 14); }
+      c.textAlign = 'center'; c.textBaseline = 'top';
       c.restore();
     }
     c.globalAlpha = 1;

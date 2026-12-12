@@ -26,4 +26,10 @@
       hit[k] = false; c = chips[k]; c.classList.remove('hit'); void c.offsetWidth; c.classList.add('hit');
     }
   });
+
+  var ban = document.getElementById('ejbanner'), banT = 0;
+  NJ.onEject.push(function (n) {
+    ban.innerHTML = n.id + ' EJECTED<small>REVOCATION CO-SIGNED BY LEADERS' + (n.tte != null ? ' \u00B7 TIME TO EJECT ' + n.tte + ' s' : '') + '</small>';
+    ban.classList.add('on'); clearTimeout(banT); banT = setTimeout(function () { ban.classList.remove('on'); }, 5000);
+  });
 })();

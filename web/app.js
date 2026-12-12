@@ -6,7 +6,7 @@
   var tnow = document.getElementById('tnow'), feed = document.getElementById('feed');
   var last = 0, lastSec = -1, blackoutOn = false, nosig = document.getElementById('nosignal');
   Object.assign(NJ, { dn: [], byId: {}, links: [], packets: [], cps: [], snap: null, simT: 0, bo: 0, bbAlpha: 1,
-    god: false, paused: false, seen: {}, onEvent: [], onSnap: [], onReset: [], onFrame: [], sel: null, cpPulse: {} });
+    god: false, paused: false, seen: {}, onEvent: [], onSnap: [], onReset: [], onFrame: [], onEject: [], sel: null, cpPulse: {} });
 
   function resize() {
     var v = NJ.view, dpr = window.devicePixelRatio || 1, w = wrap.clientWidth, h = wrap.clientHeight, pad = 28;
@@ -36,7 +36,13 @@
           tr: e.role === 'courier' ? new Float32Array(48).fill(-999) : null, trI: 0, trT: 0 };
         NJ.dn.push(n);
       }
+      var was = n.state;
+      n.tte = s.metrics && s.metrics.on && s.metrics.on.time_to_eject ? s.metrics.on.time_to_eject[e.id] : undefined;
       n.tx = e.x; n.ty = e.y; n.role = e.role || 'cell'; n.leader = !!e.leader; n.state = e.state || 'ok';
+      if (was && was !== 'ejected' && n.state === 'ejected') {
+        n.ejAt = performance.now(); n.pulse = n.ejAt; n.pcol = '#ff3355';
+        for (a = 0; a < NJ.onEject.length; a++) NJ.onEject[a](n, s);
+      }
       n.truth = e.truth_behaviour; n.th = e.trust_hq; n.tc = e.trust_consensus != null ? e.trust_consensus : (e.trust_hq != null ? e.trust_hq : 1);
       n.store = e.store || 0; n.ejected = !!e.ejected; n.cluster = e.cluster;
       n.r = NJ.nodeRadius(n); n.col = NJ.nodeColor(n);

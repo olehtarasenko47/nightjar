@@ -136,3 +136,13 @@ u.yes { color:var(--ok); } u.no { color:var(--bad); }
 .trow canvas { width:54px; height:16px; }
 .trow.ejected .tid { color:var(--off); text-decoration:line-through; }
 .trow.hostile .tid { color:var(--bad); }
+
+@media (max-width:1250px) {
+  #brand b { font-size:17px; letter-spacing:4px; } #brand span, #clock #feed { display:none; }
+  #rowA { gap:12px; } #clock { font-size:16px; }
+}
+/* ejection banner */
+#ejbanner { position:absolute; left:0; right:0; top:26%; text-align:center; font-size:clamp(18px,2.6vw,34px); font-weight:bold; letter-spacing:.2em;
+  color:#ff6b83; text-shadow:0 0 22px var(--bad); opacity:0; pointer-events:none; transition:opacity .5s; }
+#ejbanner.on { opacity:1; }
+#ejbanner small { display:block; font-size:.45em; letter-spacing:.3em; color:var(--text); margin-top:6px; text-shadow:none; }
