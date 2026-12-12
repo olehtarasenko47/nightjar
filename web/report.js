@@ -36,7 +36,7 @@
     M.prog = !R.last || M.t < END - 0.5;
     var ids = Object.keys(R.as).sort(function (a, b) { return parseInt(a.slice(1), 10) - parseInt(b.slice(1), 10); }), cOn = 0, cOff = 0;
     M.tasks = ids.map(function (id) {
-      var a = R.as[id], on = a.mode_on || { value: a.value, correct: a.correct }, off = a.mode_off || {};
+      var a = R.as[id], on = a.mode_on || { value: a.value, correct: a.correct }, off = a.mode_off || { value: 'NO ANSWER', correct: false, none: true };
       var tv = on.correct === true ? on.value : off.correct === true ? off.value : null;
       if (on.correct) cOn++; if (off.correct) cOff++;
       return { id: id, cp: a.checkpoint, on: on, off: off, truth: tv, ev: a.evidence, conf: a.confidence, grade: a.grade, cOn: cOn, cOff: cOff };
@@ -85,6 +85,7 @@
 
   function costOf(t) {
     var tv = t.truth, off = t.off.value;
+    if (t.off.none) return 'no answer at ' + t.cp + ': without trust there is no failover, so the question went unanswered';
     if (!tv) return t.cp + ' was wrongly reported as ' + off;
     if (off === 'CLEAR' && tv !== 'CLEAR') return 'a ' + tv.toLowerCase() + ' at ' + t.cp + ' would have been walked into';
     if (tv === 'CLEAR') return 'a safe route past ' + t.cp + ' would have been abandoned';
@@ -177,5 +178,7 @@
     if (ev.ctrlKey || ev.metaKey || ev.altKey || t === 'SELECT' || t === 'INPUT') return;
     if (ev.key === 'r' || ev.key === 'R') NJ.toggleReport(); else if (ev.key === 'Escape' && isOpen) close();
   });
-  if (new URLSearchParams(location.search).get('report')) setTimeout(open, 600);
+  var qs = new URLSearchParams(location.search);
+  if (qs.get('report')) setTimeout(open, 600);
+  if (qs.get('rscroll')) setInterval(function () { if (isOpen) bodyEl.scrollTop = parseInt(qs.get('rscroll'), 10); }, 700);
 })();
