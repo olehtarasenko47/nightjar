@@ -38,8 +38,10 @@ def test_offline_cell_does_not_report_and_flag_is_in_snapshot():
 def test_commands_validate_and_are_idempotent():
     p = SimPair(7)
     assert p.command({"cmd": "offline", "node": "ZZ"})["ok"] is False
-    assert p.command({"cmd": "offline", "node": "HQ"})["ok"] is False
-    assert p.command({"cmd": "online", "node": "HQ"})["ok"] is False
+    assert p.command({"cmd": "offline", "node": "HQ"})["ok"] is True       # HQ may drop off and return
+    assert p.command({"cmd": "online", "node": "HQ"})["ok"] is True
+    p.kill_hq()
+    assert p.command({"cmd": "online", "node": "HQ"})["ok"] is False       # but a killed HQ stays dead
     assert p.command({"cmd": "offline", "node": "C2"})["ok"] is True
     assert p.command({"cmd": "offline", "node": "C2"})["ok"] is True
     p.step(1)

@@ -131,6 +131,8 @@ class Engine:
     def restore(self):
         if self.blackout:
             self.blackout = False
+            for n in self.nodes.values():           # grace: nobody judges silence caused by the blackout
+                n.last_auth_seen = self.t
             self.dark_until = self.t + C.DROP_CHECK_AFTER + C.ACK_EVERY
             self.emit("blackout", "", "Backbone restored", severity="info")
 
@@ -158,7 +160,7 @@ class Engine:
     def node_offline(self, node):
         """Radio off: the node stops exchanging until it comes back."""
         n = self.nodes.get(node)
-        if n is None or node == "HQ" or not n.online:
+        if n is None or not n.online:
             return False
         n.online = False
         self.emit("offline", "", f"{node} went offline: radio off, it stops exchanging bundles",
@@ -167,8 +169,8 @@ class Engine:
 
     def node_online(self, node):
         n = self.nodes.get(node)
-        if n is None or node == "HQ" or n.online:
-            return False
+        if n is None or n.online or (node == "HQ" and not self.hq_up):
+            return False                    # a killed HQ never comes back
         n.online = True
         n.last_auth_seen = self.t
         self.emit("offline", "", f"{node} is back online: re-syncing {len(n.store)} stored bundle(s) with its "
@@ -296,8 +298,10 @@ class SimPair:
             self.set_detour(cmd.get("value", True))
         elif name in ("offline", "online"):
             node = cmd.get("node")
-            if node not in self.on.nodes or node == "HQ":
+            if node not in self.on.nodes:
                 return {"ok": False, "error": f"cannot take {node!r} {name}"}
+            if name == "online" and node == "HQ" and not self.on.hq_up:
+                return {"ok": False, "error": "HQ was killed and cannot come back"}
             (self.node_offline if name == "offline" else self.node_online)(node)
         elif name == "spoof":
             kind = str(cmd.get("kind", "ASSESSMENT")).upper()
