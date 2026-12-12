@@ -12,7 +12,7 @@
     var k = e.kind, tx = e.text || '';
     if (e.severity === 'alert') return true;
     if (e.severity === 'ok' && !/^(processing|report|tasking|ack)$/.test(k)) return true;
-    if (/^(assessment|eject|blackout|turn|dispute)$/.test(k) || e.stage === 'analysis') return true;
+    if (/^(assessment|eject|blackout|turn|dispute|forged|authority|node)$/.test(k) || e.stage === 'analysis') return true;
     return (k === 'courier' || k === 'delivery') && /(delivered|reached)[^.]* (to|reached) HQ\b|reached HQ\b|to HQ\b/.test(tx) && !/picked up/.test(tx);
   }
   function plain(t) {
@@ -60,6 +60,7 @@
     el.className = 'ln ' + sev; el.dataset.stage = st; el.dataset.imp = imp(e) ? '1' : '0'; el.dataset.god = (e.kind === 'turn' || /hidden from the normal view/.test(why)) ? '1' : '0'; el.dataset.full = e.text; el.dataset.plain = plain(e.text); el.dataset.txt = (e.node || '') + ' ' + e.text;
     el.innerHTML = '<div class="m"><span>T+' + Math.floor(e.t) + '</span><span>' + esc((e.stage ? st : (e.kind || st)).toUpperCase()) + '</span><span class="n">' +
       esc(e.node || '') + '</span></div><div class="x">' + esc(simple ? plain(e.text) : e.text) + '</div>' + (why ? '<div class="why">why: ' + esc(why) + '</div>' : '');
+    if (NJ.audit.length < 20000) NJ.audit.push(e);
     total++;
     var ok = passes(el);
     if (!ok) el.classList.add('hid'); else { shown++; if (!(stuck && !hover)) pending++; }
@@ -75,15 +76,23 @@
   STAGES.forEach(addChip);
   NJ.onEvent.push(add);
   NJ.onSel.push(function (id) { nodeRe = id ? new RegExp('(^|[^A-Za-z0-9])' + id + '([^A-Za-z0-9]|$)') : null; refilter(); });
-  NJ.onReset.push(function () { body.textContent = ''; total = shown = pending = 0; toBottom(); });
+  NJ.audit = [];
+  NJ.onReset.push(function () { NJ.audit = []; body.textContent = ''; total = shown = pending = 0; toBottom(); });
   nodef.onclick = function () { NJ.setNode(null); };
   function setMode(v) {
     var i, el;
-    simple = v; side.classList.toggle('simple', v); modeBtn.classList.toggle('on', v); modeBtn.textContent = v ? 'IMPORTANT ONLY' : 'ALL EVENTS';
+    simple = v; side.classList.toggle('simple', v); modeBtn.classList.toggle('on', v); modeBtn.textContent = v ? 'IMPORTANT ONLY' : 'SHOWING ALL';
     for (i = 0; i < body.children.length; i++) { el = body.children[i]; el.querySelector('.x').textContent = v ? el.dataset.plain : el.dataset.full; }
     refilter();
   }
   modeBtn.onclick = function () { setMode(!simple); };
+  document.getElementById('dlbtn').onclick = function () {
+    var m = NJ.snap && NJ.snap.metrics ? NJ.snap.metrics.on : null, t = NJ.snap ? NJ.snap.t : 0;
+    var blob = new Blob([JSON.stringify({ app: 'NIGHTJAR audit trail', exported_at_sim_t: t, events: NJ.audit, metrics_trust_on: m }, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'nightjar-audit-T' + Math.floor(t) + '.json';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+    NJ.toast && NJ.toast('saved ' + NJ.audit.length + ' audit entries');
+  };
   NJ.onGod.push(function () { refilter(); });
   side.classList.add('simple');
   jump.onclick = toBottom;

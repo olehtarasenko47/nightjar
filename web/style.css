@@ -215,3 +215,5 @@ u.yes { color:var(--ok); } u.no { color:var(--bad); }
 @media (max-width:1250px) { .tile .lab { font-size:7px; } #stagetag span { display:none; } }
 .tile .tag { font-size:clamp(6.5px,.5vw,9px); letter-spacing:.5px; }
 #stagetag:not(.on) { display:none; }
+.row2 { display:flex; gap:6px; margin-top:7px; } .row2 .chip { font-size:10px; padding:2px 7px; } #dlbtn { border-color:#1f6b3f; color:var(--ok); } #dlbtn:hover { background:rgba(57,255,136,0.12); }
+#modebtn { margin-left:0; }

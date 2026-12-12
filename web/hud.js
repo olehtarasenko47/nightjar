@@ -12,6 +12,14 @@
   });
 
   NJ.onEvent.push(function (e) { if (chips[e.stage]) hit[e.stage] = true; });
+  var PROBLEM = { direction: 'What do we need to know, and who can observe it?', collection: 'Which sources can we trust to observe?',
+    processing: 'Which reports are genuine, and how reliable?', analysis: 'What do conflicting reports add up to?',
+    dissemination: 'How does the answer reach everyone, even offline?', feedback: 'Did we get it right? Trust is updated.' };
+  var tag = document.getElementById('stagetag'), tagStage = '';
+  NJ.onSnap.push(function (s) {
+    var st = s.cycle && s.cycle.stage;
+    if (st && PROBLEM[st] && st !== tagStage) { tagStage = st; tag.classList.add('on'); tag.firstChild.textContent = st.toUpperCase(); tag.lastChild.textContent = PROBLEM[st]; }
+  });
   NJ.onSnap.push(function (s) {
     var cy = s.cycle || {}, cn = cy.counts || {}, k, st = cy.stage;
     for (k in chips) {
