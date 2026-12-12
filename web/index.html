@@ -20,6 +20,7 @@
         </div>
       </div>
       <div id="ribbon"></div>
+      <div id="caption" class="cap"><i></i><span></span></div>
     </header>
     <div id="body">
       <div id="left"><div id="trust"></div></div>
@@ -27,7 +28,9 @@
         <canvas id="map"></canvas>
         <div id="nosignal">NO SIGNAL<small>BACKBONE DOWN &middot; COURIERS AND RADIO ONLY</small></div>
         <div id="ejbanner"></div>
+        <div id="endcard"></div>
         <div id="linklost"></div>
+        <div id="notice"></div>
         <div id="toast"></div>
       </div>
     </div>
@@ -42,7 +45,7 @@
     </div>
     <section id="tab-log" class="pane on">
       <div id="logbar">
-        <div class="row1"><b>ACTIVITY LOG</b><span id="logstat"></span></div>
+        <div class="row1"><b>ACTIVITY LOG</b><span id="logstat"></span><span id="modebtn" class="chip on" title="toggle simple / all events">IMPORTANT ONLY</span></div>
         <div id="chips"></div>
         <div id="nodef"></div>
       </div>
@@ -65,6 +68,7 @@
 <script src="hud.js"></script>
 <script src="assess.js"></script>
 <script src="trust.js"></script>
+<script src="caption.js"></script>
 <script src="audio.js"></script>
 </body>
 </html>

@@ -6,7 +6,7 @@
   var tnow = document.getElementById('tnow'), feed = document.getElementById('feed');
   var last = 0, lastSec = -1, blackoutOn = false, nosig = document.getElementById('nosignal');
   Object.assign(NJ, { dn: [], byId: {}, links: [], packets: [], cps: [], snap: null, simT: 0, bo: 0, bbAlpha: 1,
-    god: false, paused: false, rate: 1, seen: {}, onEvent: [], onSnap: [], onReset: [], onFrame: [], onEject: [], sel: null, cpPulse: {} });
+    god: false, paused: false, rate: 1, seen: {}, onEvent: [], onSnap: [], onReset: [], onFrame: [], onEject: [], onGod: [], onView: [], viewAt: -1e9, maxSeq: 0, sel: null, hover: null, cpPulse: {} });
 
   function resize() {
     var v = NJ.view, dpr = window.devicePixelRatio || 1, w = wrap.clientWidth, h = wrap.clientHeight, pad = 28;
@@ -32,7 +32,7 @@
     } else NJ.rate = s.speed || 1;
     if (!NJ.snap || s.t !== NJ.snap.t || wd > 0.4) lastIn = nowMs;
     if (!NJ.snap) NJ.bo = s.blackout ? 1 : 0;
-    else if (s.t < NJ.snap.t - 3) { NJ.seen = {}; for (a = 0; a < NJ.onReset.length; a++) NJ.onReset[a](); }
+    else if (s.t < NJ.snap.t - 1) { NJ.seen = {}; NJ.maxSeq = 0; for (a = 0; a < NJ.onReset.length; a++) NJ.onReset[a](); }
     NJ.snap = s;
     if (Math.abs(NJ.simT - s.t) > 3 || s.t < NJ.simT - 1.5) NJ.simT = s.t;
     else if (NJ.simT < s.t) NJ.simT += (s.t - NJ.simT) * 0.4;
@@ -46,7 +46,7 @@
       var was = n.state;
       n.tte = s.metrics && s.metrics.on && s.metrics.on.time_to_eject ? s.metrics.on.time_to_eject[e.id] : undefined;
       n.tx = e.x; n.ty = e.y; n.role = e.role || 'cell'; n.leader = !!e.leader; n.state = e.state || 'ok';
-      if (was && was !== 'ejected' && n.state === 'ejected') {
+      if (was && was !== 'ejected' && n.state === 'ejected' && performance.now() - NJ.viewAt > 2500) {
         n.ejAt = performance.now(); n.pulse = n.ejAt; n.pcol = '#ff3355';
         for (a = 0; a < NJ.onEject.length; a++) NJ.onEject[a](n, s);
       }
@@ -67,14 +67,20 @@
     NJ.cps = (s.world && s.world.checkpoints) || [];
     evs = (s.events || []).slice().sort(function (x, y) { return (x.t - y.t) || ((x.seq || 0) - (y.seq || 0)); });
     for (i = 0; i < evs.length; i++) {
-      e = evs[i]; key = e.seq != null ? 's' + e.seq : e.t + '|' + e.text;
+      e = evs[i];
+      if (e.seq != null) {
+        if (e.seq === 1 && NJ.maxSeq > 1) { NJ.seen = {}; NJ.maxSeq = 0; for (a = 0; a < NJ.onReset.length; a++) NJ.onReset[a](); }
+        if (e.seq > NJ.maxSeq) NJ.maxSeq = e.seq;
+      }
+      key = e.seq != null ? 's' + e.seq : e.t + '|' + e.text;
       if (NJ.seen[key]) continue;
       NJ.seen[key] = 1;
       n = NJ.byId[e.node];
-      if (n && performance.now() - n.pulse > 300) { n.pulse = performance.now(); n.pcol = e.severity === 'alert' ? '#ff3355' : e.severity === 'warn' ? '#ffb020' : '#39ff88'; }
+      if (n && (!NJ.snap0 || e.t >= s.t - 3) && performance.now() - n.pulse > 300) { n.pulse = performance.now(); n.pcol = e.severity === 'alert' ? '#ff3355' : e.severity === 'warn' ? '#ffb020' : '#39ff88'; }
       for (a = 0; a < NJ.onEvent.length; a++) NJ.onEvent[a](e);
     }
     for (a = 0; a < NJ.onSnap.length; a++) NJ.onSnap[a](s);
+    NJ.snap0 = true;
     if (first) { tnow.textContent = 'T+' + Math.floor(s.t); NJ.draw(ctx, performance.now()); }
   }
 
@@ -82,7 +88,8 @@
     var dt = Math.min(0.1, (ms - last) / 1000), i, n, f, s = NJ.snap;
     last = ms;
     if (s) {
-      if (!NJ.paused) { NJ.simT += dt * NJ.rate; if (NJ.simT > s.t + Math.max(1, NJ.rate * 0.1)) NJ.simT = s.t + Math.max(1, NJ.rate * 0.1); }
+      if (NJ.rate === 0) NJ.simT = s.t;
+      else { NJ.simT += dt * NJ.rate; if (NJ.simT > s.t + Math.max(1, NJ.rate * 0.1)) NJ.simT = s.t + Math.max(1, NJ.rate * 0.1); }
       f = 1 - Math.exp(-dt * 14);
       NJ.bo += Math.max(-1, Math.min(1, ((s.blackout ? 1 : 0) - NJ.bo) * 1e3)) * dt / 1.5;
       NJ.bo = Math.max(0, Math.min(1, NJ.bo));
@@ -107,10 +114,22 @@
   NJ.live = live;
   NJ.cmd = function (obj) {
     if (obj.cmd === 'reset') NJ.paused = false;
-    if (!live) { NJMock.cmd(obj); return; }
-    fetch('/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj) })
+    if (!live) { NJMock.cmd(obj); return Promise.resolve(); }
+    return fetch('/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj) })
       .then(function (r) { if (!r.ok) r.json().then(function (j) { NJ.toast(obj.cmd + ': ' + (j.detail || r.status)); }, function () { NJ.toast(obj.cmd + ' failed (' + r.status + ')'); }); })
       .catch(function () { NJ.toast('command not sent: server unreachable'); });
+  };
+  /* same client-side clearing as a detected RESET: log, sparklines, assessments, seen-events cache */
+  NJ.restart = function (msg) {
+    var i;
+    NJ.seen = {}; NJ.paused = false; NJ.maxSeq = 0;
+    for (i = 0; i < NJ.onReset.length; i++) NJ.onReset[i]();
+    if (msg) NJ.notice(msg);
+  };
+  var noticeEl = document.getElementById('notice'), noticeT = 0;
+  NJ.notice = function (msg) {
+    noticeEl.textContent = msg; noticeEl.classList.add('on');
+    clearTimeout(noticeT); noticeT = setTimeout(function () { noticeEl.classList.remove('on'); }, 2600);
   };
 
   function lost(msg, offer) {
@@ -123,7 +142,10 @@
     if (!live) return;
     var ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
     ws.onopen = function () { feed.textContent = 'LIVE FEED'; tries = 0; lastMsg = performance.now(); };
-    ws.onmessage = function (m) { lastMsg = performance.now(); lostEl.classList.remove('on'); ingest(JSON.parse(m.data)); };
+    ws.onmessage = function (m) {
+      lastMsg = performance.now(); lostEl.classList.remove('on');
+      try { ingest(JSON.parse(m.data)); } catch (x) { feed.textContent = 'BAD FRAME ' + x.message; }
+    };
     ws.onclose = function () {
       if (!live) return;
       tries++; feed.textContent = 'LINK LOST'; lost('LINK LOST, RECONNECTING (' + tries + ')', tries >= 4);
@@ -134,14 +156,17 @@
     if (live && NJ.snap && lastMsg && performance.now() - lastMsg > 3500 && !lostEl.classList.contains('on')) lost('NO DATA FROM SERVER', true);
   }, 1000);
 
-  cv.addEventListener('click', function (ev) {
+  function pick(ev) {
     var r = cv.getBoundingClientRect(), v = NJ.view, x = ev.clientX - r.left, y = ev.clientY - r.top, i, n, best = null, bd = 1e9, dd;
     for (i = 0; i < NJ.dn.length; i++) {
       n = NJ.dn[i]; dd = Math.hypot(v.OX + n.x * v.K - x, v.OY + n.y * v.K - y);
       if (dd < (n.r + 8) * v.ui * v.K + 10 && dd < bd) { bd = dd; best = n.id; }
     }
-    NJ.setNode(best === NJ.sel ? null : best);
-  });
+    return best;
+  }
+  cv.addEventListener('click', function (ev) { var b = pick(ev); NJ.setNode(b === NJ.sel ? null : b); });
+  cv.addEventListener('mousemove', function (ev) { NJ.hover = pick(ev); cv.style.cursor = NJ.hover ? 'pointer' : 'default'; });
+  cv.addEventListener('mouseleave', function () { NJ.hover = null; });
   NJ.onSel = [];
   NJ.setNode = function (id) { NJ.sel = id; for (var i = 0; i < NJ.onSel.length; i++) NJ.onSel[i](id); };
 

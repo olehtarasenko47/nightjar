@@ -140,6 +140,7 @@
     c.textAlign = 'center'; c.textBaseline = 'top';
     for (i = 0; i < NJ.dn.length; i++) {
       n = NJ.dn[i];
+      if (!(NJ.god || n.role === 'hq' || n.role === 'courier' || n.leader || n.state !== 'ok' || n.id === NJ.sel || n.id === NJ.hover)) continue;
       c.save(); c.translate(NJ.MX + n.x, NJ.MY + n.y); c.scale(NJ.view.ui, NJ.view.ui);
       c.globalAlpha = n.state === 'ejected' ? 0.55 : n.role === 'hq' ? d : Math.max(d, 0.85);
       c.font = (n.role === 'hq' ? 'bold 17px ' : n.leader ? 'bold 14px ' : '13px ') + FONT;

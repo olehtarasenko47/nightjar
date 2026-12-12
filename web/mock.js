@@ -240,7 +240,7 @@
     else if (c.cmd === 'turn' && POS[c.node]) {
       if (c.behaviour === 'honest') delete S.script[c.node];
       else S.script[c.node] = { kind: c.behaviour, start: S.t, ej: S.t + (c.behaviour === 'tamperer' ? 50 : c.behaviour === 'liar' ? 38 : 75) };
-      note('Operator turned ' + c.node + ' (' + c.behaviour + ')', c.node, 'warn');
+      note('Operator turned ' + c.node + ': now behaving as ' + c.behaviour, c.node, 'warn', 'turn');
     }
   }
 

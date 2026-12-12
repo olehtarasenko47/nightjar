@@ -4,10 +4,23 @@
   var STAGES = ['direction', 'collection', 'processing', 'analysis', 'dissemination', 'feedback'], MAXLN = 500;
   var app = document.getElementById('app'), body = document.getElementById('logbody'), chipsEl = document.getElementById('chips');
   var nodef = document.getElementById('nodef'), stat = document.getElementById('logstat'), jump = document.getElementById('jump');
+  var simple = true, modeBtn = document.getElementById('modebtn'), side = document.getElementById('side');
   var stageOn = {}, nodeRe = null, hover = false, stuck = true, pending = 0, shown = 0, total = 0, chipEls = {}, allChip;
 
   function esc(t) { return String(t).replace(/[&<>]/g, function (c) { return c === '&' ? '&amp;' : c === '<' ? '&lt;' : '&gt;'; }); }
+  function imp(e) {
+    var k = e.kind, tx = e.text || '';
+    if (e.severity === 'alert') return true;
+    if (e.severity === 'ok' && !/^(processing|report|tasking|ack)$/.test(k)) return true;
+    if (/^(assessment|eject|blackout|turn|dispute)$/.test(k) || e.stage === 'analysis') return true;
+    return (k === 'courier' || k === 'delivery') && /(delivered|reached)[^.]* (to|reached) HQ\b|reached HQ\b|to HQ\b/.test(tx) && !/picked up/.test(tx);
+  }
+  function plain(t) {
+    return String(t).replace(/\s*\((report )?[rat]_[0-9a-f]{4,6}\)/g, '').replace(/\b[rat]_[0-9a-f]{4,6}\b\s*/g, '').replace(/\s{2,}/g, ' ').replace(/\s+([,.])/g, '$1');
+  }
   function passes(el) {
+    if (simple && el.dataset.imp !== '1') return false;
+    if (el.dataset.god === '1' && !NJ.god) return false;
     var any = false, k;
     for (k in stageOn) if (stageOn[k]) { any = true; break; }
     if (any && !stageOn[el.dataset.stage]) return false;
@@ -16,7 +29,7 @@
   function dist() { return body.scrollHeight - body.scrollTop - body.clientHeight; }
   function toBottom() { body.scrollTop = body.scrollHeight; stuck = true; pending = 0; sync(); }
   function sync() {
-    stat.textContent = hover ? 'PAUSED' : (shown === total ? total + ' events' : shown + ' / ' + total);
+    stat.textContent = hover ? 'PAUSED' : shown + ' / ' + total;
     stat.className = hover ? 'hold' : '';
     var away = dist() > 40;
     jump.classList.toggle('show', away);
@@ -44,9 +57,9 @@
     var el = document.createElement('div'), sev = /^(info|ok|warn|alert)$/.test(e.severity) ? e.severity : 'info', st = e.stage || 'system';
     var why = e.why || e.detail || '';
     if (!chipEls[st]) addChip(st);
-    el.className = 'ln ' + sev; el.dataset.stage = st; el.dataset.txt = (e.node || '') + ' ' + e.text;
-    el.innerHTML = '<div class="m"><span>T+' + Math.floor(e.t) + '</span><span>' + esc(st.toUpperCase()) + '</span><span class="n">' +
-      esc(e.node || '') + '</span></div><div class="x">' + esc(e.text) + '</div>' + (why ? '<div class="why">why: ' + esc(why) + '</div>' : '');
+    el.className = 'ln ' + sev; el.dataset.stage = st; el.dataset.imp = imp(e) ? '1' : '0'; el.dataset.god = (e.kind === 'turn' || /hidden from the normal view/.test(why)) ? '1' : '0'; el.dataset.full = e.text; el.dataset.plain = plain(e.text); el.dataset.txt = (e.node || '') + ' ' + e.text;
+    el.innerHTML = '<div class="m"><span>T+' + Math.floor(e.t) + '</span><span>' + esc((e.stage ? st : (e.kind || st)).toUpperCase()) + '</span><span class="n">' +
+      esc(e.node || '') + '</span></div><div class="x">' + esc(simple ? plain(e.text) : e.text) + '</div>' + (why ? '<div class="why">why: ' + esc(why) + '</div>' : '');
     total++;
     var ok = passes(el);
     if (!ok) el.classList.add('hid'); else { shown++; if (!(stuck && !hover)) pending++; }
@@ -64,6 +77,15 @@
   NJ.onSel.push(function (id) { nodeRe = id ? new RegExp('(^|[^A-Za-z0-9])' + id + '([^A-Za-z0-9]|$)') : null; refilter(); });
   NJ.onReset.push(function () { body.textContent = ''; total = shown = pending = 0; toBottom(); });
   nodef.onclick = function () { NJ.setNode(null); };
+  function setMode(v) {
+    var i, el;
+    simple = v; side.classList.toggle('simple', v); modeBtn.classList.toggle('on', v); modeBtn.textContent = v ? 'IMPORTANT ONLY' : 'ALL EVENTS';
+    for (i = 0; i < body.children.length; i++) { el = body.children[i]; el.querySelector('.x').textContent = v ? el.dataset.plain : el.dataset.full; }
+    refilter();
+  }
+  modeBtn.onclick = function () { setMode(!simple); };
+  NJ.onGod.push(function () { refilter(); });
+  side.classList.add('simple');
   jump.onclick = toBottom;
   body.addEventListener('scroll', function () { stuck = dist() < 40; if (stuck) pending = 0; sync(); });
   body.addEventListener('mouseenter', function () { hover = true; sync(); });
