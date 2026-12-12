@@ -98,3 +98,7 @@ class Node:
     trust: dict = field(default_factory=dict)      # peer -> [a, b]
     revoked: set = field(default_factory=set)
     ejected: bool = False      # globally known ejected (set when revocation applies at HQ)
+    pending: set = field(default_factory=set)      # bundle ids in flight towards this node
+    rejected: set = field(default_factory=set)     # (bundle_id, sender) pairs that failed checks
+    dropped: set = field(default_factory=set)      # bundle ids a tamperer chose not to forward
+    custody: dict = field(default_factory=dict)    # my bundle id -> first custodian (receipts)

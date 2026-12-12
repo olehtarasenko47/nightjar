@@ -5,17 +5,17 @@ from . import config as C
 
 HQ_POS = (500.0, 350.0)
 # Cluster centres: all pairs > 300 apart, none within radio range of HQ.
-CLUSTER_CENTRES = {"A": (300.0, 200.0), "B": (700.0, 200.0), "C": (500.0, 560.0)}
+CLUSTER_CENTRES = {"A": (270.0, 160.0), "B": (730.0, 160.0), "C": (500.0, 600.0)}
 # Leader at the centre, three members around it (all within 130 of each other).
 MEMBER_OFFSETS = [(0, 0), (-70, 45), (70, 45), (0, -65)]
 
 CHECKPOINTS = {
-    "CP1": (500.0, 90.0),
-    "CP2": (390.0, 400.0),
-    "CP3": (640.0, 210.0),
-    "CP4": (610.0, 400.0),
-    "CP5": (240.0, 330.0),
-    "CP6": (500.0, 480.0),
+    "CP1": (480.0, 110.0),
+    "CP2": (380.0, 420.0),
+    "CP3": (640.0, 200.0),
+    "CP4": (620.0, 420.0),
+    "CP5": (210.0, 330.0),
+    "CP6": (500.0, 490.0),
 }
 VALUES = ("CLEAR", "PATROL", "CONVOY")
 

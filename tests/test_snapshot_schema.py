@@ -49,3 +49,15 @@ def test_layout():
     assert pos["A1"][0] < 500 and pos["A1"][1] < 350      # north-west
     assert pos["B1"][0] > 500 and pos["B1"][1] < 350      # north-east
     assert pos["C1"][1] > 350                              # south
+
+
+def test_clusters_only_linked_by_backbone_and_couriers():
+    eng = Engine(7)
+    cells = [n for n in eng.nodes.values() if n.role == "cell"]
+    for a in cells:
+        assert ((a.x - 500) ** 2 + (a.y - 350) ** 2) ** 0.5 > 170          # HQ out of radio range
+        for b in cells:
+            if a.cluster != b.cluster:
+                assert ((a.x - b.x) ** 2 + (a.y - b.y) ** 2) ** 0.5 > 300
+    kinds = {(l["a"], l["b"]) for l in eng.links() if l["kind"] == "radio"}
+    assert not any("HQ" in pair for pair in kinds)
