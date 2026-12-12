@@ -5,17 +5,21 @@ from . import config as C
 
 HQ_POS = (500.0, 350.0)
 # Cluster centres: all pairs > 300 apart, none within radio range of HQ.
-CLUSTER_CENTRES = {"A": (270.0, 160.0), "B": (730.0, 160.0), "C": (500.0, 600.0)}
-# Leader at the centre, three members around it (all within 130 of each other).
-MEMBER_OFFSETS = [(0, 0), (-70, 45), (70, 45), (0, -65)]
+CLUSTER_CENTRES = {"A": (270.0, 160.0), "B": (730.0, 160.0), "C": (500.0, 560.0)}
+# Leader at the centre, three members around it (all within 140 of each other).
+# Cluster C's fourth member sits south so no cell is inside HQ's radio range.
+MEMBER_OFFSETS = {"A": [(0, 0), (-70, 45), (70, 45), (0, -65)],
+                  "B": [(0, 0), (-70, 45), (70, 45), (0, -65)],
+                  "C": [(0, 0), (-70, 45), (70, 45), (0, 70)]}
 
+# Each checkpoint is seen by 4 or 5 cells from two clusters, so reports can be cross-checked.
 CHECKPOINTS = {
-    "CP1": (480.0, 110.0),
-    "CP2": (380.0, 420.0),
-    "CP3": (640.0, 200.0),
-    "CP4": (620.0, 420.0),
-    "CP5": (210.0, 330.0),
-    "CP6": (500.0, 490.0),
+    "CP1": (500.0, 190.0),   # A + B
+    "CP2": (500.0, 70.0),    # A + B
+    "CP3": (510.0, 160.0),   # A + B
+    "CP4": (340.0, 390.0),   # A + C
+    "CP5": (640.0, 380.0),   # B + C
+    "CP6": (670.0, 400.0),   # B + C
 }
 VALUES = ("CLEAR", "PATROL", "CONVOY")
 
@@ -23,7 +27,7 @@ VALUES = ("CLEAR", "PATROL", "CONVOY")
 def cell_positions():
     out = {}
     for cl, (cx, cy) in CLUSTER_CENTRES.items():
-        for i, (dx, dy) in enumerate(MEMBER_OFFSETS):
+        for i, (dx, dy) in enumerate(MEMBER_OFFSETS[cl]):
             out[f"{cl}{i + 1}"] = (cx + dx, cy + dy)
     return out
 
@@ -41,7 +45,7 @@ class Ground:
 
     def __init__(self, seed):
         rng = random.Random(f"{seed}:world")
-        self.table = {cp: [rng.choices(VALUES, weights=(2, 4, 4))[0] for _ in range(10)]
+        self.table = {cp: [rng.choices(VALUES, weights=C.TRUTH_WEIGHTS)[0] for _ in range(10)]
                       for cp in CHECKPOINTS}
         self.overrides = []   # (cp, t0, t1, value)
 

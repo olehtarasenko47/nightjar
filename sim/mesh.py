@@ -3,9 +3,10 @@ import math
 from dataclasses import dataclass
 
 from . import behaviours, trust, world
+from .bundles import create_bundle, verify_bundle  # noqa: F401  (re-exported)
 from . import config as C
 from . import crypto
-from .models import Bundle, Hop, Packet, bundle_id, label
+from .models import Hop, Packet, label
 
 LEADERS = ("A1", "B1", "C1")
 
@@ -41,16 +42,6 @@ def move_couriers(eng):
             n.y += (ty - n.y) / d * C.COURIER_SPEED
 
 
-def create_bundle(eng, author_id, type_, body, ttl=C.BUNDLE_TTL):
-    """Author, sign and store a new bundle at its author."""
-    n = eng.nodes[author_id]
-    b = Bundle(bundle_id(author_id, type_, body, eng.t), type_, author_id, eng.t, ttl, body, "")
-    b.sig = crypto.sign(n.sk, b.signed_text())
-    n.store[b.id] = b
-    n.seen.add(b.id)
-    return b
-
-
 def radio_pairs(eng):
     ids = sorted(eng.nodes)
     out = []
@@ -72,29 +63,6 @@ def contacts(eng):
         out += [("HQ", ld, "backbone") for ld in LEADERS
                 if ld not in eng.nodes["HQ"].revoked and "HQ" not in eng.nodes[ld].revoked]
     return out
-
-
-def verify_bundle(eng, b):
-    """Return (ok, culprit, hop_index). Culprit rules follow SPEC 8.1."""
-    h_now = b.body_hash()
-    for i, h in enumerate(b.hops):
-        if not crypto.verify(eng.nodes[h.node].pk, f"{b.id}|{h.body_hash}|{h.node}", h.sig):
-            return False, h.node, i
-    author_ok = (b.id == bundle_id(b.author, b.type, b.body, b.created)
-                 and crypto.verify(eng.nodes[b.author].pk, b.signed_text(), b.sig))
-    if author_ok:
-        for i, h in enumerate(b.hops):
-            if h.body_hash != h_now:       # a hop declared a hash the body never had
-                return False, h.node, i
-        return True, None, -1
-    if not b.hops:
-        return False, None, -1
-    if b.hops[-1].body_hash != h_now:      # last forwarder sent other bytes than it declared
-        return False, b.hops[-1].node, len(b.hops) - 1
-    i = len(b.hops) - 1
-    while i > 0 and b.hops[i - 1].body_hash == h_now:
-        i -= 1                             # first hop to declare the altered hash
-    return False, b.hops[i].node, i
 
 
 def _send(eng, src, dst, bw):
@@ -123,7 +91,9 @@ def _send(eng, src, dst, bw):
 
 
 def exchange(eng):
-    for a, b, kind in contacts(eng):
+    pairs = contacts(eng)
+    eng.rng_mesh.shuffle(pairs)     # no node always wins the race to a courier
+    for a, b, kind in pairs:
         bw = C.BACKBONE_BW if kind == "backbone" else C.RADIO_BW
         _send(eng, a, b, bw)
         _send(eng, b, a, bw)
@@ -199,7 +169,7 @@ def receive(eng, sender, d, b):
             trust.tamper_evidence(eng, d, culprit or sender, b, hop)
             return False
         if sender == b.author:
-            eng.nodes[sender].custody[b.id] = d.id      # receipt: first custodian
+            eng.nodes[sender].custody.setdefault(b.id, d.id)      # receipt: first custodian
     d.store[b.id] = b
     d.seen.add(b.id)
     narrate_arrival(eng, sender, d, b)
