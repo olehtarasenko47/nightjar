@@ -13,7 +13,7 @@ def _state(node, trust):
     return "hostile"
 
 
-def build(eng, metrics, mode="pair", speed=1):
+def build(eng, metrics, mode="pair", speed=1, events=()):
     """metrics: {"on": {...}, "off": {...}} per section 9."""
     nodes = []
     for n in eng.nodes.values():
@@ -32,8 +32,8 @@ def build(eng, metrics, mode="pair", speed=1):
                                   for cp, (x, y) in world.CHECKPOINTS.items()]},
         "nodes": nodes,
         "links": eng.links(),
-        "packets": [p.to_dict() for p in eng.packets],
-        "events": [e.to_dict() for e in eng.events[-12:]],
+        "packets": [p.to_dict() for p in eng.packets[-60:]],
+        "events": list(events),
         "cycle": {"stage": eng.cycle_stage, "counts": dict(eng.cycle_counts)},
         "assessments": eng.assessments[-8:],
         "metrics": metrics,

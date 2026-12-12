@@ -25,7 +25,7 @@ def check(snap):
     assert {"stage", "counts"} <= set(snap["cycle"])
     for side in ("on", "off"):
         assert METRIC <= set(snap["metrics"][side])
-    assert len(snap["events"]) <= 12 and len(snap["assessments"]) <= 8
+    assert len(snap["events"]) <= 60 and len(snap["assessments"]) <= 8
     assert len(json.dumps(snap)) < 30_000
 
 
@@ -60,4 +60,4 @@ def test_clusters_only_linked_by_backbone_and_couriers():
             if a.cluster != b.cluster:
                 assert ((a.x - b.x) ** 2 + (a.y - b.y) ** 2) ** 0.5 > 300
     kinds = {(l["a"], l["b"]) for l in eng.links() if l["kind"] == "radio"}
-    assert not any("HQ" in pair for pair in kinds)
+    assert not any("HQ" in pair and not any(x.startswith("K") for x in pair) for pair in kinds)

@@ -58,11 +58,21 @@ class Event:
     stage: str         # direction|collection|processing|analysis|dissemination|feedback|""
     text: str
     node: str = ""
-    severity: str = "info"   # info | warn | alert
+    severity: str = "info"   # info | ok | warn | alert
+    seq: int = 0             # monotonic per run, starting at 1 (Amendment 1)
+    why: str = ""            # optional detail line for the activity log
 
     def to_dict(self):
-        return {"t": self.t, "kind": self.kind, "stage": self.stage, "text": self.text,
-                "node": self.node, "severity": self.severity}
+        d = {"seq": self.seq, "t": self.t, "kind": self.kind, "stage": self.stage,
+             "text": self.text, "node": self.node, "severity": self.severity}
+        if self.why:
+            d["why"] = self.why
+        return d
+
+
+def label(b) -> str:
+    """Short human label for a bundle, e.g. r_2f1a for a REPORT."""
+    return f"{b.type[0].lower()}_{b.id[:4]}"
 
 
 @dataclass

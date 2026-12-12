@@ -14,7 +14,10 @@ class Engine:
         self.blackout = False
         self.ground = world.Ground(seed)
         self.nodes = self._build_nodes()
-        self.events = []
+        self.events = []        # activity log, newest last (capped)
+        self.event_seq = 0
+        self.delivered_seq = 0  # highest seq already drained by GLUE
+        self.arrived = set()    # (bundle_id, place) first-arrival bookkeeping
         self.packets = []       # recent packets, for the snapshot
         self.inflight = []      # (Packet, Bundle) not yet delivered
         self.pkt_n = 0
@@ -43,9 +46,17 @@ class Engine:
             n.trust = {m: [1.0, 1.0] for m in nodes if m != n.id}
         return nodes
 
-    def emit(self, kind, stage, text, node="", severity="info"):
-        self.events.append(Event(self.t, kind, stage, text, node, severity))
-        del self.events[:-200]
+    def emit(self, kind, stage, text, node="", severity="info", why=""):
+        self.event_seq += 1
+        self.events.append(Event(self.t, kind, stage, text, node, severity, self.event_seq, why))
+        del self.events[:-1000]
+
+    def drain_events(self, limit=60):
+        """Undelivered events (oldest first, at most `limit`) as dicts; marks them delivered."""
+        out = [e for e in self.events if e.seq > self.delivered_seq][:limit]
+        if out:
+            self.delivered_seq = out[-1].seq
+        return [e.to_dict() for e in out]
 
     def on_receive(self, node, bundle):
         """Hook for the intel cycle (M2): a node just accepted a bundle."""
@@ -71,6 +82,8 @@ class Engine:
     def turn(self, node, behaviour):
         if node in self.nodes and node != "HQ":
             self.nodes[node].behaviour = behaviour
+            self.emit("turn", "", f"Operator turned {node}: now behaving as {behaviour}",
+                      node=node, severity="warn" if behaviour != "honest" else "info")
 
     def links(self):
         out = []
@@ -84,9 +97,10 @@ class Engine:
         return {"accuracy_rolling": 0.0, "accuracy_total": 0.0, "delivery_ratio": 0.0,
                 "median_delay_s": 0, "ejected": [], "time_to_eject": {}}
 
-    def snapshot(self, speed=1):
+    def snapshot(self, speed=1, drain=True):
+        events = self.drain_events() if drain else []
         return snapshot.build(self, {"on": self.metrics(), "off": self.metrics()},
-                              mode="single", speed=speed)
+                              mode="single", speed=speed, events=events)
 
 
 class SimPair:
@@ -156,7 +170,13 @@ class SimPair:
             return {"ok": False, "error": f"unknown cmd {name!r}"}
         return {"ok": True}
 
-    def snapshot(self):
+    def drain_events(self, limit=60):
+        """Undelivered events from the trust-ON engine (the narrated run), oldest first."""
+        return self.on.drain_events(limit)
+
+    def snapshot(self, drain=True):
+        """Section 9 snapshot. With drain=True `events` carries the undelivered events (max 60)."""
         eng = self.on if self.view_mode == "on" else self.off
+        events = self.drain_events() if drain else []
         return snapshot.build(eng, {"on": self.on.metrics(), "off": self.off.metrics()},
-                              mode="pair", speed=self.speed)
+                              mode="pair", speed=self.speed, events=events)

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from . import behaviours, trust, world
 from . import config as C
 from . import crypto
-from .models import Bundle, Hop, Packet, bundle_id
+from .models import Bundle, Hop, Packet, bundle_id, label
 
 LEADERS = ("A1", "B1", "C1")
 
@@ -20,7 +20,8 @@ class Courier:
 def make_couriers():
     k1 = world.courier_waypoints()
     k2 = list(reversed(k1))
-    return {"K1": Courier(k1, 1), "K2": Courier(k2, 4)}, {"K1": k1[0], "K2": k2[3]}
+    # K2 runs the reversed loop starting at HQ, so it is never a mirror image of K1.
+    return {"K1": Courier(k1, 1), "K2": Courier(k2, 3)}, {"K1": k1[0], "K2": k2[2]}
 
 
 def move_couriers(eng):
@@ -128,30 +129,82 @@ def exchange(eng):
         _send(eng, b, a, bw)
 
 
+STAGE = {"TASKING": "direction", "REPORT": "collection", "ASSESSMENT": "dissemination"}
+
+
+def describe(b):
+    """Short plain-English description of a bundle for the log."""
+    if b.type == "REPORT":
+        return f"report {label(b)} ({b.body['checkpoint']}: {b.body['value']})"
+    if b.type == "TASKING":
+        return f"tasking {label(b)} ({b.body['checkpoint']})"
+    if b.type == "ASSESSMENT":
+        return f"assessment {label(b)} ({b.body['checkpoint']}: {b.body['value']})"
+    return f"{b.type.lower()} {label(b)}"
+
+
+def narrate_arrival(eng, sender, d, b):
+    """One line per bundle per first arrival at a new cluster or at HQ (never every radio hop)."""
+    place = "HQ" if d.id == "HQ" else d.cluster
+    if not place or (b.id, place) in eng.arrived:
+        return
+    eng.arrived.add((b.id, place))
+    home = "HQ" if b.author == "HQ" else eng.nodes[b.author].cluster
+    if place == home:
+        return
+    via = f" via {sender}" if sender != b.author else ""
+    where = "HQ" if place == "HQ" else f"cluster {place}"
+    checked = (f"author signature and {len(b.hops)} hop signature(s) verified"
+               if eng.trust_on else "no verification (trust off)")
+    eng.emit("delivery", STAGE.get(b.type, ""),
+             f"{describe(b)[0].upper()}{describe(b)[1:]} from {b.author} reached {where}{via} after {eng.t - b.created} s",
+             node=d.id, severity="ok" if place == "HQ" else "info", why=checked)
+
+
+def narrate_handovers(eng, handovers):
+    """Courier pickups and deliveries, one line per courier/peer pair per tick."""
+    for (src, dst), bundles in handovers.items():
+        kinds = {}
+        for b in bundles:
+            kinds[b.type] = kinds.get(b.type, 0) + 1
+        what = ", ".join(f"{n} {k.lower()}{'s' if n > 1 else ''}" for k, n in sorted(kinds.items()))
+        if src in eng.couriers:
+            text, node = f"{src} delivered {what} to {dst}", src
+        else:
+            text, node = f"{dst} picked up {what} from {src}", dst
+        eng.emit("courier", STAGE.get(bundles[0].type, ""), text, node=node)
+
+
 def deliver(eng):
+    handovers = {}
     due = [f for f in eng.inflight if f[0].arrive <= eng.t]
     eng.inflight = [f for f in eng.inflight if f[0].arrive > eng.t]
     for pkt, b in due:
         d = eng.nodes[pkt.dst]
         d.pending.discard(b.id)
-        receive(eng, pkt.src, d, b)
+        if receive(eng, pkt.src, d, b) and (pkt.src in eng.couriers or d.id in eng.couriers):
+            handovers.setdefault((pkt.src, d.id), []).append(b)
+    narrate_handovers(eng, handovers)
     eng.packets = [p for p in eng.packets if p.arrive >= eng.t]
 
 
 def receive(eng, sender, d, b):
+    """Accept or reject a delivered bundle. True if it was stored."""
     if sender in d.revoked or b.author in d.revoked or b.id in d.seen:
-        return
+        return False
     if eng.trust_on:
         ok, culprit, hop = verify_bundle(eng, b)
         if not ok:
             d.rejected.add((b.id, sender))
             trust.tamper_evidence(eng, d, culprit or sender, b, hop)
-            return
+            return False
         if sender == b.author:
             eng.nodes[sender].custody[b.id] = d.id      # receipt: first custodian
     d.store[b.id] = b
     d.seen.add(b.id)
+    narrate_arrival(eng, sender, d, b)
     eng.on_receive(d, b)
+    return True
 
 
 def expire(eng):
