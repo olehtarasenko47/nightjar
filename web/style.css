@@ -179,3 +179,8 @@ u.yes { color:var(--ok); } u.no { color:var(--bad); }
 #caption.alert i { background:var(--bad); box-shadow:0 0 8px var(--bad); } #caption.alert span { color:#ff8da0; }
 #caption.flash span { animation:capin .6s ease-out; }
 @keyframes capin { 0% { opacity:0; transform:translateY(5px); } 100% { opacity:1; transform:none; } }
+
+#notice { position:absolute; left:50%; top:36%; transform:translateX(-50%); padding:10px 24px; background:rgba(5,8,13,0.92); border:1px solid var(--cour); color:var(--text);
+  letter-spacing:.25em; font-size:clamp(13px,1.5vw,20px); opacity:0; transition:opacity .35s; pointer-events:none; z-index:4; box-shadow:0 0 24px rgba(76,201,255,0.35); white-space:nowrap; }
+#notice.on { opacity:1; }
+.btn.unk { border-style:dashed; color:var(--dim); }

@@ -5,7 +5,7 @@
   var NODES = ['A1', 'A2', 'A3', 'A4', 'B1', 'B2', 'B3', 'B4', 'C1', 'C2', 'C3', 'C4', 'K1', 'K2'];
   var BEH = ['liar', 'tamperer', 'sleeper', 'honest'], SPEEDS = [0.25, 0.5, 1, 3, 6], SPEEDKEY = { q: 0.25, w: 0.5, 1: 1, 3: 3, 6: 6 };
   var speedBtns = {}, viewBtns = {}, darkBtn, restoreBtn, autoBtn, godBtn, pauseBtn, selNode, selBeh;
-  var autoplay = !NJ.live, view = 'on';
+  var autoplay = !NJ.live, view = 'on', healthOK = true;
 
   function el(tag, cls, text, parent) {
     var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; if (parent) parent.appendChild(e); return e;
@@ -32,7 +32,7 @@
   SPEEDS.forEach(function (v) { speedBtns[v] = btn(g, v < 1 ? v + 'x' : v + 'x', '', function () { setSpeed(v); }); });
 
   g = grp();
-  autoBtn = btn(g, 'AUTOPLAY', autoplay ? 'on' : '', function () { setAuto(!autoplay); }, 'run the scripted scenario');
+  autoBtn = btn(g, 'AUTOPLAY', autoplay ? 'on' : (NJ.live ? 'unk' : ''), function () { setAuto(!autoplay); }, 'run the scripted scenario (restarts the run)');
   pauseBtn = btn(g, 'PAUSE', '', function () { togglePause(); }, 'Space');
   btn(g, 'RESET', '', function () { send({ cmd: 'reset' }); });
   godBtn = btn(g, 'GOD VIEW', '', function () { toggleGod(); }, 'G: show true behaviours');
@@ -40,7 +40,24 @@
 
   function setView(v) { view = v; for (var k in viewBtns) viewBtns[k].classList.toggle('on', k === v); send({ cmd: 'view', value: v }); }
   function setSpeed(v) { send({ cmd: 'speed', value: v }); }
-  function setAuto(v) { autoplay = v; autoBtn.classList.toggle('on', v); send({ cmd: 'autoplay', value: v }); }
+  function paintAuto(v) {
+    autoBtn.classList.toggle('unk', v == null); autoBtn.classList.toggle('on', v === true);
+    autoBtn.title = v == null ? 'server autoplay state unknown' : 'autoplay is ' + (v ? 'on' : 'off') + ' on the server';
+  }
+  /* live: the server is the source of truth (GET /health); never assume a default */
+  function syncAuto() {
+    if (!NJ.live || !healthOK) return Promise.resolve();
+    return fetch('/health', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (j) {
+      var v = j.autoplay != null ? j.autoplay : (j.engine && j.engine.autoplay);
+      if (typeof v === 'boolean') { autoplay = v; paintAuto(v); } else paintAuto(null);
+    }).catch(function () { healthOK = false; paintAuto(null); });
+  }
+  function setAuto(v) {
+    if (!NJ.live) { autoplay = v; paintAuto(v); send({ cmd: 'autoplay', value: v }); return; }
+    NJ.restart('RESTARTING (autoplay ' + (v ? 'on' : 'off') + ')');
+    NJ.cmd({ cmd: 'autoplay', value: v }).then(syncAuto);
+  }
+  if (NJ.live) { syncAuto(); setInterval(syncAuto, 5000); }
   var userPauseAt = -1e9, END = 540;
   function togglePause() { NJ.paused = !NJ.paused; userPauseAt = performance.now(); send({ cmd: 'pause', value: NJ.paused }); showPause(); }
   /* the snapshot has no pause flag: a clock that stops advancing (before the end) means paused */

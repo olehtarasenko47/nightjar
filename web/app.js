@@ -32,7 +32,7 @@
     } else NJ.rate = s.speed || 1;
     if (!NJ.snap || s.t !== NJ.snap.t || wd > 0.4) lastIn = nowMs;
     if (!NJ.snap) NJ.bo = s.blackout ? 1 : 0;
-    else if (s.t < NJ.snap.t - 3) { NJ.seen = {}; for (a = 0; a < NJ.onReset.length; a++) NJ.onReset[a](); }
+    else if (s.t < NJ.snap.t - 1) { NJ.seen = {}; for (a = 0; a < NJ.onReset.length; a++) NJ.onReset[a](); }
     NJ.snap = s;
     if (Math.abs(NJ.simT - s.t) > 3 || s.t < NJ.simT - 1.5) NJ.simT = s.t;
     else if (NJ.simT < s.t) NJ.simT += (s.t - NJ.simT) * 0.4;
@@ -109,10 +109,22 @@
   NJ.live = live;
   NJ.cmd = function (obj) {
     if (obj.cmd === 'reset') NJ.paused = false;
-    if (!live) { NJMock.cmd(obj); return; }
-    fetch('/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj) })
+    if (!live) { NJMock.cmd(obj); return Promise.resolve(); }
+    return fetch('/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj) })
       .then(function (r) { if (!r.ok) r.json().then(function (j) { NJ.toast(obj.cmd + ': ' + (j.detail || r.status)); }, function () { NJ.toast(obj.cmd + ' failed (' + r.status + ')'); }); })
       .catch(function () { NJ.toast('command not sent: server unreachable'); });
+  };
+  /* same client-side clearing as a detected RESET: log, sparklines, assessments, seen-events cache */
+  NJ.restart = function (msg) {
+    var i;
+    NJ.seen = {}; NJ.paused = false;
+    for (i = 0; i < NJ.onReset.length; i++) NJ.onReset[i]();
+    if (msg) NJ.notice(msg);
+  };
+  var noticeEl = document.getElementById('notice'), noticeT = 0;
+  NJ.notice = function (msg) {
+    noticeEl.textContent = msg; noticeEl.classList.add('on');
+    clearTimeout(noticeT); noticeT = setTimeout(function () { noticeEl.classList.remove('on'); }, 2600);
   };
 
   function lost(msg, offer) {
