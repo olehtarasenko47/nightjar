@@ -25,7 +25,7 @@ def build(eng, metrics, mode="pair", speed=1, events=(), assessments=()):
             "truth_behaviour": n.behaviour, "trust_hq": t_hq, "trust_consensus": t_con,
             "ejected": n.ejected, "store": len(n.store), "online": n.online,
         })
-    return {
+    out = {
         "authority": {"hq": "up" if eng.hq_up else "down", "assessor": eng.assessor},
         "v": 1, "t": eng.t, "speed": speed, "blackout": eng.blackout, "mode": mode,
         "world": {"w": C.MAP_W, "h": C.MAP_H,
@@ -39,6 +39,9 @@ def build(eng, metrics, mode="pair", speed=1, events=(), assessments=()):
         "assessments": list(assessments),
         "metrics": metrics,
     }
+    if eng.detour:
+        out["routes"] = eng.routes()
+    return out
 
 
 def _trust(observer, target):

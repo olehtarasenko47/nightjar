@@ -31,6 +31,7 @@ class Engine:
         self.pkt_n = 0
         self.evidence_seen = set()
         self.hq_up = True
+        self.detour = C.COURIER_DETOUR
         self.kill_t = None
         self.assessor = "HQ"    # who tasks and publishes assessments right now
         self.authorities = {"HQ"}   # everyone who has legitimately held that role
@@ -144,6 +145,16 @@ class Engine:
     def kill_hq(self):
         authority.kill_hq(self)
 
+    def routes(self):
+        """Each courier's planned path (only reported when detouring is on)."""
+        out = []
+        for cid, c in self.couriers.items():
+            n = self.nodes[cid]
+            pts = [[round(n.x, 1), round(n.y, 1)]] + [[round(x, 1), round(y, 1)] for x, y in (c.legs or [])]
+            pts.append([round(c.route[c.target][0], 1), round(c.route[c.target][1], 1)])
+            out.append({"id": cid, "points": pts, "avoiding": list(c.avoid), "detour": bool(c.legs)})
+        return out
+
     def node_offline(self, node):
         """Radio off: the node stops exchanging until it comes back."""
         n = self.nodes.get(node)
@@ -254,6 +265,9 @@ class SimPair:
     def kill_hq(self):
         self.on.kill_hq(); self.off.kill_hq()
 
+    def set_detour(self, flag):
+        self.on.detour = self.off.detour = bool(flag)
+
     def node_offline(self, node):
         return self.on.node_offline(node) | self.off.node_offline(node)
 
@@ -278,6 +292,8 @@ class SimPair:
             self.turn(node, beh)
         elif name == "kill_hq":
             self.kill_hq()
+        elif name == "detour":
+            self.set_detour(cmd.get("value", True))
         elif name in ("offline", "online"):
             node = cmd.get("node")
             if node not in self.on.nodes or node == "HQ":

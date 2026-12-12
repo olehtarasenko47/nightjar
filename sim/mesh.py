@@ -3,7 +3,7 @@ import json
 import math
 from dataclasses import dataclass
 
-from . import behaviours, trust, world
+from . import behaviours, routing, trust, world
 from .bundles import create_bundle, verify_bundle  # noqa: F401  (re-exported)
 from . import config as C
 from . import crypto
@@ -18,6 +18,8 @@ class Courier:
     route: list
     target: int
     pause: int = 0
+    legs: object = None      # detour waypoints before the next stop (None = not planned yet)
+    avoid: object = ()       # checkpoints the current leg steers around
 
 
 def make_couriers():
@@ -33,12 +35,22 @@ def move_couriers(eng):
         if c.pause > 0:
             c.pause -= 1
             continue
-        tx, ty = c.route[c.target]
+        if eng.detour and c.legs is None:
+            c.legs, c.avoid = routing.plan(eng, cid, (n.x, n.y), c.route[c.target])
+            if c.legs:
+                eng.emit("courier", "", f"{cid} detours around {', '.join(c.avoid)}: an assessment it carries "
+                         "says CONVOY there", node=cid, severity="warn",
+                         why=f"route keeps {C.DETOUR_R} units clear of the flagged checkpoint(s)")
+        tx, ty = c.legs[0] if c.legs else c.route[c.target]
         d = math.hypot(tx - n.x, ty - n.y)
         if d <= C.COURIER_SPEED:
             n.x, n.y = tx, ty
-            c.target = (c.target + 1) % len(c.route)
-            c.pause = C.COURIER_PAUSE
+            if c.legs:
+                c.legs.pop(0)
+            else:
+                c.target = (c.target + 1) % len(c.route)
+                c.pause = C.COURIER_PAUSE
+                c.legs, c.avoid = None, ()
         else:
             n.x += (tx - n.x) / d * C.COURIER_SPEED
             n.y += (ty - n.y) / d * C.COURIER_SPEED

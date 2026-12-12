@@ -46,3 +46,7 @@ ACK_NARRATE = 30
 HQ_SILENCE = 30       # seconds without a word from the assessor before the lowest live leader takes over
 SCRIPT_DARK = (200, 320)   # scripted go dark / restore ticks
 SCRIPT_KILL_HQ = 380
+COURIER_DETOUR = False  # stretch: couriers avoid checkpoints a trusted CONVOY assessment flags
+DETOUR_R = 150          # keep this far from a flagged checkpoint
+DETOUR_TTL = 200        # an assessment only counts for this many seconds
+DETOUR_CONF = 0.6
