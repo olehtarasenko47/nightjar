@@ -432,4 +432,4 @@ Context: judging 18:00, 3 minutes per team including questions (SpyHack 2026 gui
 
 **Cuts:** courier routing is stretch only; battery, metadata hiding, link loss and message splitting are limits, not features.
 
-**Schedule:** sim freeze 16:00 (KILL HQ not passing tests 4 to 9 by 15:45 means drop it), all features frozen 16:30, rehearsal and backup video 16:30 to 17:45.
+**Schedule:** deadlines and freezes are set by Oleh only. Agents and the orchestrator do not invent them. If something cannot be done or is not passing tests, report it and Oleh decides whether to keep or drop it.
