@@ -141,7 +141,7 @@
   }
 
   function drawCheckpoints(c, now, d) {
-    var i, p, x, y, s = 10;
+    var i, p, x, y, s = 10, age;
     c.textAlign = 'center'; c.textBaseline = 'top'; c.font = '12px ' + FONT; c.lineWidth = 1.6;
     for (i = 0; i < NJ.cps.length; i++) {
       p = NJ.cps[i];
@@ -150,6 +150,11 @@
       c.strokeStyle = TXT; c.fillStyle = 'rgba(207,232,255,0.1)';
       c.beginPath(); c.moveTo(x, y - s); c.lineTo(x + s, y); c.lineTo(x, y + s); c.lineTo(x - s, y); c.closePath();
       c.fill(); c.stroke();
+      age = (now - (NJ.cpPulse[p.id] || -1e9)) / 2000;
+      if (age >= 0 && age < 1) {
+        c.strokeStyle = '#ffd166'; c.globalAlpha = (1 - age) * 0.9; c.lineWidth = 2.5;
+        c.beginPath(); c.arc(x, y, 14 + age * 46, 0, TAU); c.stroke(); c.globalAlpha = d * 0.8;
+      }
       c.fillStyle = TXT; c.fillText(p.id, x, y + s + 3);
       if (NJ.god) { c.fillStyle = COL.doubt; c.fillText(p.truth || '', x, y + s + 17); }
       c.restore();

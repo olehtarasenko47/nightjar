@@ -6,7 +6,7 @@
   var tnow = document.getElementById('tnow'), feed = document.getElementById('feed');
   var last = 0, lastSec = -1, blackoutOn = false, nosig = document.getElementById('nosignal');
   Object.assign(NJ, { dn: [], byId: {}, links: [], packets: [], cps: [], snap: null, simT: 0, bo: 0, bbAlpha: 1,
-    god: false, paused: false, seen: {}, onEvent: [], onSnap: [], onReset: [], onFrame: [], sel: null });
+    god: false, paused: false, seen: {}, onEvent: [], onSnap: [], onReset: [], onFrame: [], sel: null, cpPulse: {} });
 
   function resize() {
     var v = NJ.view, dpr = window.devicePixelRatio || 1, w = wrap.clientWidth, h = wrap.clientHeight, pad = 28;
