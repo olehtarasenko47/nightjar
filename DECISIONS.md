@@ -2,3 +2,4 @@
 - glue added a pause cmd (not in section 10) for Space key; WEB must post it
 - shared venv at ../.venv (host lacked pip/venv; apt-installed by user)
 - Amendment 1 (Oleh approved): events get optional seq; server sends all undelivered events, max 60/frame; full activity log per SPEC section 19
+- Layout: activity log is a full-height right side window; map fits fully in the rest of the viewport; bottom teletype dropped (Oleh)
