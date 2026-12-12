@@ -234,6 +234,7 @@
     else if (c.cmd === 'restore') { S.manual = false; note('Backbone restored, links re-synced', 'HQ', 'ok', 'blackout'); }
     else if (c.cmd === 'speed') S.speed = c.value > 0 ? c.value : S.speed;
     else if (c.cmd === 'view') S.view = c.value;
+    else if (c.cmd === 'pause') S.paused = c.value === undefined ? !S.paused : !!c.value;
     else if (c.cmd === 'autoplay') { S.autoplay = !!c.value; S.script = c.value ? JSON.parse(JSON.stringify(DEF)) : {}; }
     else if (c.cmd === 'reset') reset();
     else if (c.cmd === 'turn' && POS[c.node]) {

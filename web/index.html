@@ -10,21 +10,46 @@
 <div id="app">
   <div id="main">
     <header id="head">
-      <div id="brand"><b>NIGHTJAR</b><span>RESISTANCE MESH · MANCHESTER</span></div>
-      <div id="clock"><span id="tnow">T+0</span><span id="feed">MOCK FEED</span></div>
+      <div id="rowA">
+        <div id="brand"><b>NIGHTJAR</b><span>RESISTANCE MESH · MANCHESTER</span></div>
+        <div id="clock"><span id="tnow">T+0</span><span id="pausetag"></span><span id="feed">MOCK FEED</span></div>
+        <div id="dials">
+          <div class="dial"><canvas id="dOn"></canvas></div>
+          <div id="delta"><small>DELTA</small><b id="dval">--</b></div>
+          <div class="dial"><canvas id="dOff"></canvas></div>
+        </div>
+      </div>
+      <div id="ribbon"></div>
     </header>
-    <div id="mapwrap">
-      <canvas id="map"></canvas>
-      <div id="nosignal">NO SIGNAL</div>
+    <div id="body">
+      <div id="left"><div id="trust"></div></div>
+      <div id="mapwrap">
+        <canvas id="map"></canvas>
+        <div id="nosignal">NO SIGNAL</div>
+        <div id="ejbanner"></div>
+        <div id="linklost"></div>
+        <div id="toast"></div>
+      </div>
     </div>
+    <footer id="controls"></footer>
   </div>
   <aside id="side">
-    <div id="logbar">
-      <div class="row1"><b>ACTIVITY LOG</b><span id="logstat"></span><button id="hide" title="collapse (L)">&#9656;</button></div>
-      <div id="chips"></div>
-      <div id="nodef"></div>
+    <div id="tabs">
+      <button class="tab on" data-tab="log">LOG</button>
+      <button class="tab" data-tab="assess">ASSESSMENTS <i id="acount"></i></button>
+      <button class="tab" data-tab="trustTab" id="trustTabBtn">TRUST</button>
+      <button id="hide" title="collapse (L)">&#9656;</button>
     </div>
-    <div id="logwrap"><div id="logbody"></div><button id="jump">&#9660; jump to latest</button></div>
+    <section id="tab-log" class="pane on">
+      <div id="logbar">
+        <div class="row1"><b>ACTIVITY LOG</b><span id="logstat"></span></div>
+        <div id="chips"></div>
+        <div id="nodef"></div>
+      </div>
+      <div id="logwrap"><div id="logbody"></div><button id="jump">&#9660; jump to latest</button></div>
+    </section>
+    <section id="tab-assess" class="pane"><div id="alist"></div></section>
+    <section id="tab-trustTab" class="pane"></section>
   </aside>
   <button id="reopen" title="expand log (L)">&#9666; LOG</button>
 </div>
@@ -35,5 +60,8 @@
 <script src="scene.js"></script>
 <script src="app.js"></script>
 <script src="log.js"></script>
+<script src="controls.js"></script>
+<script src="hud.js"></script>
+<script src="trust.js"></script>
 </body>
 </html>

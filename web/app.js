@@ -6,7 +6,7 @@
   var tnow = document.getElementById('tnow'), feed = document.getElementById('feed');
   var last = 0, lastSec = -1, blackoutOn = false, nosig = document.getElementById('nosignal');
   Object.assign(NJ, { dn: [], byId: {}, links: [], packets: [], cps: [], snap: null, simT: 0, bo: 0, bbAlpha: 1,
-    god: false, paused: false, seen: {}, onEvent: [], onSnap: [], onReset: [], sel: null });
+    god: false, paused: false, seen: {}, onEvent: [], onSnap: [], onReset: [], onFrame: [], sel: null });
 
   function resize() {
     var v = NJ.view, dpr = window.devicePixelRatio || 1, w = wrap.clientWidth, h = wrap.clientHeight, pad = 28;
@@ -23,7 +23,6 @@
 
   function ingest(s) {
     var i, n, e, a, b, key, evs;
-    if (NJ.paused) return;
     var first = !NJ.snap;
     if (!NJ.snap) NJ.bo = s.blackout ? 1 : 0;
     else if (s.t < NJ.snap.t - 3) { NJ.seen = {}; for (a = 0; a < NJ.onReset.length; a++) NJ.onReset[a](); }
@@ -83,12 +82,22 @@
       if (Math.floor(s.t) !== lastSec) { lastSec = Math.floor(s.t); tnow.textContent = 'T+' + lastSec; }
       NJ.draw(ctx, ms);
     }
+    for (i = 0; i < NJ.onFrame.length; i++) NJ.onFrame[i](ms, dt);
     requestAnimationFrame(frame);
   }
 
+  var toastEl = document.getElementById('toast'), toastT = 0;
+  NJ.toast = function (msg) {
+    toastEl.textContent = msg; toastEl.classList.add('on');
+    clearTimeout(toastT); toastT = setTimeout(function () { toastEl.classList.remove('on'); }, 3500);
+  };
+  NJ.live = live;
   NJ.cmd = function (obj) {
-    if (live) fetch('/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj) }).catch(function () {});
-    else NJMock.cmd(obj);
+    if (obj.cmd === 'reset') NJ.paused = false;
+    if (!live) { NJMock.cmd(obj); return; }
+    fetch('/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj) })
+      .then(function (r) { if (!r.ok) r.json().then(function (j) { NJ.toast(obj.cmd + ': ' + (j.detail || r.status)); }, function () { NJ.toast(obj.cmd + ' failed (' + r.status + ')'); }); })
+      .catch(function () { NJ.toast('command not sent: server unreachable'); });
   };
 
   function connect() {
