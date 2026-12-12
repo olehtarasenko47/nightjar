@@ -84,3 +84,10 @@ html, body { width:100%; height:100%; background:var(--bg); overflow:hidden; col
 #toast { position:absolute; left:50%; bottom:14px; transform:translateX(-50%); background:rgba(40,10,18,0.92); border:1px solid var(--bad); color:#ff9aab;
   padding:6px 14px; font-size:12px; opacity:0; transition:opacity .3s; pointer-events:none; max-width:80%; }
 #toast.on { opacity:1; }
+
+/* dials */
+#dials { margin-left:auto; display:flex; align-items:center; gap:6px; }
+.dial canvas { display:block; }
+#delta { text-align:center; min-width:76px; }
+#delta small { display:block; font-size:9px; letter-spacing:2px; color:var(--dim); }
+#delta b { display:block; font-size:17px; margin-top:2px; white-space:nowrap; text-shadow:0 0 10px currentColor; }
