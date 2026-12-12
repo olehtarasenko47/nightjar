@@ -8,6 +8,7 @@ from server import adapter
 
 FPS = 20
 MAX_EVENTS = 60      # per frame per client (Amendment 1)
+FRAME_BUDGET = 28000 # bytes: hold events back (never drop them) to keep frames under 30 KB
 LOG_KEEP = 1000      # events retained so late joiners get history
 RECORDED = Path(__file__).resolve().parent.parent / "recorded"
 SPEEDS = (0.25, 0.5, 1, 3, 6)
@@ -82,13 +83,19 @@ class Runner:
             self.log.append(e)
         del self.log[:-LOG_KEEP]
 
-    def _pending(self, ws) -> list:
-        """Up to MAX_EVENTS events this client has not been sent; advances its cursor."""
+    def _pending(self, ws, room=10**9) -> list:
+        """Up to MAX_EVENTS events this client has not been sent, within `room` bytes;
+        advances its cursor. Unsent events stay in the log for the next frame."""
         if not self.log:
             return []
         first = self.log[0]["seq"]
         i = max(self.clients[ws] + 1 - first, 0)
-        out = self.log[i:i + MAX_EVENTS]
+        out = []
+        for e in self.log[i:i + MAX_EVENTS]:
+            room -= len(json.dumps(e, separators=(",", ":"))) + 1
+            if room < 0 and out:      # always send at least one so events never starve
+                break
+            out.append(e)
         if out:
             self.clients[ws] = out[-1]["seq"]
         return out
@@ -113,8 +120,10 @@ class Runner:
             snap = self.frame()
             if self.clients:
                 texts = []
+                snap["events"] = []
+                room = FRAME_BUDGET - len(json.dumps(snap, separators=(",", ":")))
                 for ws in list(self.clients):
-                    snap["events"] = self._pending(ws)
+                    snap["events"] = self._pending(ws, room)
                     texts.append((ws, json.dumps(snap, separators=(",", ":"))))
                 await asyncio.gather(*(self._send(ws, t) for ws, t in texts))
             nxt += 1 / FPS
