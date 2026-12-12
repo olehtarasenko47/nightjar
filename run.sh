@@ -13,6 +13,18 @@ done
   echo "fastapi/uvicorn not found for $PY. Run: python3 -m venv .venv && .venv/bin/pip install -r requirements.txt" >&2
   exit 1
 }
+"$PY" - "$PORT" <<'PYEOF' || {
+import socket, sys
+s = socket.socket()
+s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)   # same as uvicorn: ignore TIME_WAIT
+try:
+    s.bind(("127.0.0.1", int(sys.argv[1])))
+except OSError:
+    sys.exit(1)
+PYEOF
+  echo "Port $PORT is already in use. Is NIGHTJAR already running? Check $URL/health, stop it, or run: PORT=9000 ./run.sh" >&2
+  exit 1
+}
 opener=""
 for o in xdg-open open; do command -v "$o" >/dev/null 2>&1 && { opener="$o"; break; }; done
 echo "NIGHTJAR: $URL  (python: $PY)"
