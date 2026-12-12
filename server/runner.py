@@ -52,7 +52,7 @@ class Runner:
             if n:
                 self.engine.step(n)
                 self._ingest(adapter.drain_events(self.engine))
-        snap = self.engine.snapshot()
+        snap = adapter.snapshot(self.engine)
         snap["t"] = round(snap["t"] + self.acc, 2)
         return snap
 

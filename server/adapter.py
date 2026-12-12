@@ -4,7 +4,8 @@ Swapping engines is a one-line change in new_engine().
 
 Engine protocol (what the runner calls):
     step(n)              advance n whole ticks
-    snapshot() -> dict   section 9 snapshot
+    snapshot(drain=False) -> dict   section 9 snapshot
+    drain_events(limit)  undelivered events as dicts
     go_dark() / restore()
     turn(node, behaviour)
     set_view("on"|"off")
@@ -20,18 +21,10 @@ def new_engine(seed: int | None = None):
 
 
 def drain_events(eng) -> list[dict]:
-    """Events emitted since the last call, oldest first, as dicts.
+    """All events emitted since the last call, oldest first, as dicts."""
+    return eng.drain_events(limit=10**6)
 
-    Uses the engine's own drain method when SIM provides one; until then reads
-    the trust-ON engine's capped event list and remembers the last Event seen.
-    """
-    fn = getattr(eng, "drain_events", None)
-    if fn:
-        return [e if isinstance(e, dict) else e.to_dict() for e in fn()]
-    evs = eng.on.events
-    last = getattr(eng, "_last_event", None)
-    idx = next((i for i in range(len(evs) - 1, -1, -1) if evs[i] is last), -1)
-    new = evs[idx + 1:]
-    if new:
-        eng._last_event = new[-1]
-    return [e.to_dict() for e in new]
+
+def snapshot(eng) -> dict:
+    """Section 9 snapshot; the runner owns event delivery, so skip the engine's drain."""
+    return eng.snapshot(drain=False)

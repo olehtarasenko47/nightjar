@@ -33,6 +33,13 @@ def index():
     return FileResponse(page)
 
 
+@app.middleware("http")
+async def no_store(request, call_next):
+    resp = await call_next(request)
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
 @app.websocket("/ws")
 async def ws(sock: WebSocket):
     await sock.accept()
