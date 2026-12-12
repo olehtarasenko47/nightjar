@@ -77,13 +77,10 @@
     else if (SPEEDKEY[k] !== undefined) send({ cmd: 'speed', value: SPEEDKEY[k] });
   });
 
-  /* live: the demo starts by itself. ?manual=1 posts autoplay false once for a sandbox. */
-  if (NJ.live) {
-    if (qs.get('manual')) { NJ.cmd({ cmd: 'autoplay', value: false }); NJ.notice && NJ.notice('SANDBOX: no scripted attackers'); }
-    else fetch('/health', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
-      if (j.autoplay === false && j.mode !== 'replay') NJ.cmd({ cmd: 'reset' });
-    }).catch(function () {});
-  } else if (qs.get('manual')) NJMock.cmd({ cmd: 'autoplay', value: false });
+  /* the launch file decides the run: scripted hides the controls so nothing can interrupt it */
+  if (NJ.live) fetch('/health', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+    if (j.run === 'scripted') { NJ.locked = true; bar.style.display = 'none'; NJ.notice && NJ.notice('SCRIPTED RUN: watch the scenario'); }
+  }).catch(function () {});
 
   /* side window tabs */
   var tabs = document.querySelectorAll('.tab');

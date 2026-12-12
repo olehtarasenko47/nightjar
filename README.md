@@ -13,10 +13,10 @@ Python 3.11+. Dependencies: `fastapi`, `uvicorn[standard]`, `pynacl`, `pytest` (
 ```
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-./run.sh                 # starts http://localhost:8000 and opens the browser
+./run_scripted.sh           # the scripted scenario, watch it run
 ```
 
-`run.sh` works from any directory, uses `.venv` (or `../.venv`) if present, prints the URL, and skips opening a browser if `xdg-open`/`open` is missing. Set `PORT=9000` to change the port. If the port is taken it says so and exits. Without the script: `.venv/bin/python -m uvicorn server.app:app --port 8000`.
+The launcher works from any directory, uses `.venv` (or `../.venv`) if present, prints the URL, and skips opening a browser if `xdg-open`/`open` is missing. Set `PORT=9000` to change the port. If the port is taken it says so and exits. Without the script: `.venv/bin/python -m uvicorn server.app:app --port 8000`.
 
 Open `http://localhost:8000/?live=1`. The server starts, and every RESET restarts, with the scripted scenario running **at 6x**, so a freshly loaded page shows the whole story with no button presses. It stops at t=540 and holds the final screen until RESTART DEMO. `?manual=1` is the manual sandbox (the page posts `autoplay false` once): no scripted attackers, you drive it with the buttons.
 

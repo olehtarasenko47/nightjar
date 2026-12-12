@@ -118,6 +118,7 @@
   };
   NJ.live = live;
   NJ.cmd = function (obj) {
+    if (NJ.locked) return Promise.resolve();   // scripted launch: nothing can interrupt the run
     if (obj.cmd === 'reset') NJ.paused = false;
     if (!live) { NJMock.cmd(obj); return Promise.resolve(); }
     return fetch('/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj) })

@@ -6,6 +6,23 @@ ATTACKERS = [("A3", "tamperer", 100), ("B2", "liar", 150), ("C3", "sleeper", 330
 # (checkpoint, from, to, forced truth)
 TRUTH_OVERRIDES = [("CP3", 200, 320, "CONVOY")]
 
+# Second, the whole scripted story as one table: tick -> (engine method, args).
+# Every event that matters to the judging criteria is here, and nothing else scripts the engine.
+TIMELINE = {
+    C.SCRIPT_SPOOF: ("spoof", ("ASSESSMENT",)),           # 60: outsider forges an HQ assessment
+    C.SCRIPT_DARK[0]: ("go_dark", ()),                     # 200: backbone cut
+    230: ("node_offline", ("K1",)),                        # courier K1 drops out
+    250: ("node_online", ("K1",)),                         # ...and rejoins
+    C.SCRIPT_CELL_OFFLINE[0]: ("node_offline", ("A2",)),   # 260: a cell drops out
+    C.SCRIPT_CELL_OFFLINE[1]: ("node_online", ("A2",)),    # 290: and rejoins
+    C.SCRIPT_DARK[1]: ("restore", ()),                     # 320: backbone back
+    C.SCRIPT_KILL_HQ: ("kill_hq", ()),                     # 380: HQ killed, leader takes over
+    C.SCRIPT_KILL_LEADER: ("node_offline", ("A1",)),       # 420: the takeover leader dies too
+    470: ("node_offline", ("C2",)),                        # 470: a second cell drops out
+    490: ("node_online", ("C2",)),                         # 490: and rejoins
+    510: ("spoof", ("TASKING",)),                          # 510: a forged tasking this time
+}
+
 
 def apply(eng):
     """Install the scripted attackers and truth overrides on an engine."""
@@ -34,14 +51,10 @@ def tick(eng):
     """Fire the scripted blackout and HQ loss, and narrate each scripted behaviour turning on."""
     if not eng.scripted:
         return
-    if eng.t == C.SCRIPT_DARK[0]:
-        eng.go_dark()
-    elif eng.t == C.SCRIPT_DARK[1]:
-        eng.restore()
-    elif eng.t == C.SCRIPT_KILL_HQ:
-        eng.kill_hq()
-    if eng.t == C.SCRIPT_SPOOF:
-        eng.spoof("ASSESSMENT")
+    act = TIMELINE.get(eng.t)
+    if act is not None:
+        name, args = act
+        getattr(eng, name)(*args)
     for node, behaviour, t0 in ATTACKERS:
         n = eng.nodes[node]
         if t0 == eng.t and n.behaviour == behaviour and n.active_from == t0:

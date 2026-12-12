@@ -204,5 +204,5 @@ def metrics(eng):
             "forged_rejected": eng.forged_rejected, "graded": len(eng.graded), "audit": eng.audit_n,
             "overload": {"processed": eng.processed, "flagged": len(eng.flagged)}}
     if eng.kill_t is not None:
-        out["accuracy_post_hq_loss"] = round(sum(post) / len(post), 3) if post else 0.0
+        out["accuracy_post_hq_loss"] = round(sum(post) / len(post), 3) if post else None   # None = nothing finished yet
     return out

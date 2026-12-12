@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start NIGHTJAR and open the browser. Works from any directory.
+# Start NIGHTJAR (scripted launch) and open the browser. Works from any directory.
 # Python: ../.venv, then ./.venv, then python3. Port: $PORT (default 8000).
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT" || exit 1
@@ -22,7 +22,7 @@ try:
 except OSError:
     sys.exit(1)
 PYEOF
-  echo "Port $PORT is already in use. Is NIGHTJAR already running? Check $URL/health, stop it, or run: PORT=9000 ./run.sh" >&2
+  echo "Port $PORT is already in use. Is NIGHTJAR already running? Check $URL/health, stop it, or run: PORT=9000 ./run_scripted.sh (or run_user.sh)" >&2
   exit 1
 }
 opener=""
@@ -30,4 +30,5 @@ for o in xdg-open open; do command -v "$o" >/dev/null 2>&1 && { opener="$o"; bre
 echo "NIGHTJAR: $URL  (python: $PY)"
 [ -n "$opener" ] && (sleep 1.5; "$opener" "$URL" >/dev/null 2>&1) &
 [ -z "$opener" ] && echo "No xdg-open/open found: open the URL above in a browser."
+echo "scripted: the full scenario runs by itself"
 exec "$PY" -m uvicorn server.app:app --port "$PORT"

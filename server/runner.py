@@ -22,8 +22,9 @@ class CmdError(ValueError):
 
 
 class Runner:
-    def __init__(self):
-        self.engine = adapter.new_engine()
+    def __init__(self, run="scripted"):
+        self.run = run            # "scripted" (launch_scripted) or "user" (launch_user), fixed at launch
+        self.engine = adapter.new_engine(None, run == "scripted")
         self.speed = DEFAULT_SPEED
         self.paused = False
         self.acc = 0.0            # fractional ticks carried between frames
@@ -54,7 +55,8 @@ class Runner:
             return snap
         if self.engine.finished:      # end of scenario: hold the final snapshot until reset
             self.acc = 0.0
-        elif not self.paused:
+        elif not self.paused and (self.run != "scripted" or self.clients):
+            # the scripted run waits for a viewer, so the story starts at t=0 on screen
             self.acc += step
             n = int(self.acc)
             self.acc -= n
@@ -110,6 +112,7 @@ class Runner:
         t = self.replay[int(self.replay_pos)].get("t", 0) if replaying else self.engine.t
         return {"ok": True, "t": t, "speed": self.speed,
                 "mode": "replay" if replaying else "live",
+                "run": self.run,
                 "autoplay": bool(self.engine.autoplay),
                 "hq": adapter.hq_status(self.last)}
 
@@ -218,14 +221,7 @@ class Runner:
         seed = b.get("seed")
         if seed is not None and (not isinstance(seed, int) or isinstance(seed, bool)):
             raise CmdError("seed must be an integer")
-        self._restart(seed, True, DEFAULT_SPEED)
-
-    def _cmd_autoplay(self, b):
-        """Restart the run: true = scripted attackers, false = none (manual buttons only)."""
-        v = b.get("value", b.get("on", True))
-        if not isinstance(v, bool):
-            raise CmdError("autoplay value must be true or false")
-        self._restart(self.engine.seed, v)
+        self._restart(seed, self.run == "scripted", DEFAULT_SPEED)
 
     def _cmd_replay(self, b):
         name = b.get("name")
