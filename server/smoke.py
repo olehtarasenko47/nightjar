@@ -58,6 +58,10 @@ def main():
                 time.sleep(0.2)
         with urllib.request.urlopen(base + "/", timeout=5) as r:
             check(r.status == 200 and r.headers.get("cache-control") == "no-store", "GET / 200, no-store")
+        with urllib.request.urlopen(base + "/health", timeout=5) as r:
+            h = json.load(r)
+        print("health:", h)
+        check(h.get("ok") is True and {"t", "speed", "mode"} <= set(h), "GET /health")
         with connect(f"ws://127.0.0.1:{port}/ws") as ws:
             fs = frames(ws, 20)
             check(all(KEYS <= set(f) for f in fs), "20 frames carry every section 9 key")

@@ -53,6 +53,11 @@ async def ws(sock: WebSocket):
         runner.clients.pop(sock, None)
 
 
+@app.get("/health")
+def health():
+    return runner.health()
+
+
 @app.post("/cmd")
 def cmd(body: dict = Body(...)):
     try:

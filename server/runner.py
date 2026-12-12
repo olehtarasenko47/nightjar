@@ -92,6 +92,12 @@ class Runner:
         for ws in self.clients:
             self.clients[ws] = 0
 
+    def health(self) -> dict:
+        replaying = self.replay is not None
+        t = self.replay[int(self.replay_pos)].get("t", 0) if replaying else self.engine.t
+        return {"ok": True, "t": t, "speed": self.speed,
+                "mode": "replay" if replaying else "live"}
+
     async def loop(self):
         loop = asyncio.get_running_loop()
         nxt = loop.time()
