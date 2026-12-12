@@ -237,3 +237,16 @@ u.yes { color:var(--ok); } u.no { color:var(--bad); }
 #legend i { display:inline-block; width:22px; height:0; border-top:2px solid #4cc9ff; }
 #legend i.bb { border-top:3px dashed #ffd166; } #legend i.cr { border-top:2px dotted #4cc9ff; } #legend i.lk { border:0; width:auto; height:auto; color:#cfe8ff; font-style:normal; width:22px; text-align:center; }
 #controls select { flex:none; min-width:max-content; }
+
+/* live trim: three hero numbers + status */
+#score { height:106px; }
+.tile .num { font-size:clamp(34px,3.4vw,64px); }
+.tile .lab { font-size:clamp(9px,.7vw,13px); }
+.tile .sub { font-size:clamp(9px,.65vw,12px); }
+.tile .tag { font-size:clamp(7px,.55vw,10px); }
+#delta b { font-size:clamp(20px,1.9vw,32px); }
+.tile.status { flex:0 0 auto; min-width:clamp(110px,11vw,170px); }
+.srow { display:flex; justify-content:space-between; align-items:baseline; margin-top:6px; font-size:clamp(10px,.75vw,13px); color:var(--dim); letter-spacing:1px; }
+.srow b { font-size:clamp(15px,1.4vw,24px); letter-spacing:0; color:var(--dim); } .srow b.ok { color:var(--ok); text-shadow:0 0 10px var(--ok); } .srow b.bad { color:var(--bad); text-shadow:0 0 10px var(--bad); }
+.tile.status .sub { margin-top:auto; }
+.tile:not(.dials):not(.status) { flex:1 1 0; }

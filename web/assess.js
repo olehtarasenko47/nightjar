@@ -1,7 +1,7 @@
 /* Assessments panel (side window tab): value, confidence, grade, ON/OFF badges, tick/cross vs truth. */
 (function () {
   'use strict';
-  var list = document.getElementById('alist'), count = document.getElementById('acount'), sig = '', known = {};
+  var list = document.getElementById('alist'), count = document.getElementById('acount') || {}, sig = '', known = {};
 
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>]/g, function (c) { return c === '&' ? '&amp;' : c === '<' ? '&lt;' : '&gt;'; }); }
   function mark(ok) { return ok === true ? '<u class="yes">✔</u>' : ok === false ? '<u class="no">✘</u>' : ''; }

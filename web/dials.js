@@ -1,7 +1,7 @@
 /* Two ACCURACY dials (trust ON / OFF) with animated needles and the delta between them. */
 (function () {
   'use strict';
-  var W = 132, H = 76, CX = 66, CY = 54, R = 36, PI = Math.PI;
+  var W = 150, H = 92, CX = 75, CY = 66, R = 40, PI = Math.PI;
   var dialOn = mk('dOn', 'ACCURACY, TRUST ON', '#39ff88'), dialOff = mk('dOff', 'ACCURACY, TRUST OFF', '#ff3355');
   var dval = document.getElementById('dval'), dsub = null;
 
@@ -35,8 +35,8 @@
     c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.shadowColor = col; c.shadowBlur = 10; c.lineCap = 'round';
     c.beginPath(); c.moveTo(CX, CY); c.lineTo(x, y); c.stroke(); c.shadowBlur = 0;
     c.fillStyle = '#cfe8ff'; c.beginPath(); c.arc(CX, CY, 3.5, 0, PI * 2); c.fill();
-    c.fillStyle = col; c.font = 'bold 18px ui-monospace, Menlo, Consolas, monospace';
-    c.fillText(d.tgt == null ? "-" : Math.round(v * 100) + "%", CX, 73);
+    c.fillStyle = col; c.font = 'bold 20px ui-monospace, Menlo, Consolas, monospace';
+    c.fillText(d.tgt == null ? "-" : Math.round(v * 100) + "%", CX, 89);
   }
 
   NJ.onSnap.push(function (s) {
