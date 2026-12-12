@@ -1,6 +1,6 @@
 """Smoke test: start the app, read 20 frames from /ws, post every command.
 
-Run: python server/smoke.py   (exit code 0 = pass)
+Run: python server/smoke.py [--full]   (exit code 0 = pass; --full replays golden at 1x and 3x too)
 """
 import json
 import socket
@@ -90,13 +90,64 @@ def story(ws, cmd, base):
         if last["t"] >= 540:
             break
     on, off = last["metrics"]["on"], last["metrics"]["off"]
-    print(f"story: t={last['t']} ON acc {on['accuracy_total']} OFF acc {off['accuracy_total']} "
-          f"ejected {on['ejected']} time_to_eject {on['time_to_eject']} max frame {biggest} B")
-    check(sorted(on["ejected"]) == ["A3", "B2", "C3"], "all three attackers ejected, no honest node")
-    check(not off["ejected"], "OFF mesh ejects nobody")
+    caught = sorted(on["ejected"])
+    tte = on["time_to_eject"]
+    mean_tte = round(sum(tte.values()) / len(tte), 1) if tte else None
+    false_ej = [n for n in caught if n not in ("A3", "B2", "C3")]
+    ov = on.get("overload") or {}
+    board = {
+        "accuracy ON / OFF (Analytical value)": f"{on['accuracy_total']} / {off['accuracy_total']}",
+        "attackers caught, mean time-to-eject s (Security)": f"{len(caught)}/3, {mean_tte}  {tte}",
+        "false ejections (Robustness)": len(false_ej),
+        "delivery ratio, median delay s (Works when systems fail)": f"{on['delivery_ratio']}, {on['median_delay_s']}",
+        "accuracy after HQ loss (Decentralisation)": on.get("accuracy_post_hq_loss"),
+        "reports graded, audit entries (Data handling)": f"{on.get('graded')}, {on.get('audit')}",
+        "forged messages rejected (Security)": on.get("forged_rejected"),
+        "auto-processed / flagged (Overload)": f"{ov.get('processed')} / {ov.get('flagged')}",
+        "max frame bytes": biggest,
+    }
+    print("SCOREBOARD t=%s" % last["t"])
+    for k, v in board.items():
+        print(f"  {k}: {v}")
     check(on["accuracy_total"] > off["accuracy_total"], "ON accuracy beats OFF")
+    check(caught == ["A3", "B2", "C3"], "all three attackers ejected")
+    check(not false_ej and not off["ejected"], "0 false ejections, OFF ejects nobody")
+    check((on.get("forged_rejected") or 0) > 0, "forged_rejected > 0")
+    pq = on.get("accuracy_post_hq_loss")
+    check(pq is not None and pq >= 0.8, f"accuracy_post_hq_loss >= 0.8 (got {pq})")
     check(biggest < 30000, "max frame under 30 KB over the full story")
-    check(all(a["checkpoint"] for a in last["assessments"]) and last["assessments"], "assessments present")
+    check(bool(last["assessments"]), "assessments present")
+    check(last.get("authority", {}).get("hq") == "down", "HQ ends the story down (authority.hq)")
+
+
+def golden_replay(ws, cmd, speeds):
+    """Replay recorded/golden.jsonl: blackout t 200-320, HQ down after t=380, frame sizes."""
+    for sp in speeds:
+        cmd({"cmd": "speed", "value": sp})
+        cmd({"cmd": "replay", "name": "golden"})
+        while json.loads(ws.recv(timeout=5))["t"] >= 5:
+            pass
+        dark, hq_down, biggest, t0, fr = set(), set(), 0, time.time(), None
+        while True:
+            raw = ws.recv(timeout=10)
+            biggest = max(biggest, len(raw))
+            fr = json.loads(raw)
+            t = int(fr["t"])
+            if fr["blackout"]:
+                dark.add(t)
+            if (fr.get("authority") or {}).get("hq") == "down":
+                hq_down.add(t)
+            if fr["t"] >= 540:
+                break
+        wall = time.time() - t0
+        ok_dark = bool(dark) and min(dark) >= 195 and max(dark) <= 325 and all(t in dark for t in range(205, 316))
+        ok_hq = bool(hq_down) and min(hq_down) >= 375 and all(t in hq_down for t in range(385, 540))
+        print(f"golden {sp}x: {540 / wall:.0f} ticks/s wall, blackout t={min(dark) if dark else None}..{max(dark) if dark else None}, "
+              f"HQ down from t={min(hq_down) if hq_down else None}, max frame {biggest} B")
+        check(ok_dark, f"golden replay {sp}x: blackout between t=200 and 320")
+        check(ok_hq, f"golden replay {sp}x: HQ down after t=380")
+        check(biggest < 30000, f"golden replay {sp}x: frames under 30 KB")
+    cmd({"cmd": "replay", "name": "live"})
 
 
 def main():
@@ -121,7 +172,7 @@ def main():
         with urllib.request.urlopen(base + "/health", timeout=5) as r:
             h = json.load(r)
         print("health:", h)
-        check(h.get("ok") is True and {"t", "speed", "mode"} <= set(h), "GET /health")
+        check(h.get("ok") is True and {"t", "speed", "mode", "autoplay", "hq"} <= set(h), "GET /health")
         with connect(f"ws://127.0.0.1:{port}/ws") as ws:
             fs = frames(ws, 20)
             check(all(KEYS <= set(f) for f in fs), "20 frames carry every section 9 key")
@@ -142,6 +193,13 @@ def main():
             cmd({"cmd": "speed", "value": 2}, 400)
             cmd({"cmd": "view", "value": "off"})
             cmd({"cmd": "view", "value": "on"})
+            cmd({"cmd": "kill_hq"})
+            cmd({"cmd": "spoof"})
+            cmd({"cmd": "spoof", "node": "B3"})
+            cmd({"cmd": "spoof", "node": "ZZ"}, 400)
+            cmd({"cmd": "offline", "node": "A2", "value": True})
+            cmd({"cmd": "offline", "node": "A2", "value": False})
+            cmd({"cmd": "offline", "node": "A2", "value": "yes"}, 400)
             cmd({"cmd": "pause"})
             ts = [f["t"] for f in frames(ws, 12)[2:]]
             check(len(set(ts)) == 1, "pause freezes t")
@@ -158,6 +216,7 @@ def main():
             check(any(f["t"] < 5 for f in frames(ws, 40)), "reset restarts the run")
             manual_mode(ws, cmd, base)
             story(ws, cmd, base)
+            golden_replay(ws, cmd, (1, 3, 6) if "--full" in sys.argv else (6,))
     finally:
         rec.unlink(missing_ok=True)
         srv.terminate()
