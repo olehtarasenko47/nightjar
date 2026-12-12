@@ -40,3 +40,40 @@ def test_every_packet_in_a_run_is_encrypted_and_still_delivers():
         flags += [p.encrypted for p in eng.packets]
     assert flags and all(flags)
     assert eng.nodes["HQ"].store and eng.assess
+
+
+def test_link_tech_labels():
+    eng = Engine(7, True)
+    eng.step(60)
+    techs = {}
+    for l in eng.links():
+        techs.setdefault((l["kind"], l["tech"]), []).append((l["a"], l["b"]))
+    assert ("backbone", "LoRa") in techs
+    assert ("radio", "BLE / Wi-Fi Direct") in techs
+    assert all(a[0] in "ABC" and b[0] in "ABC" and a[0] == b[0]
+               for a, b in techs[("radio", "BLE / Wi-Fi Direct")])
+    for l in eng.links():
+        if l["kind"] == "radio" and ("K1" in (l["a"], l["b"]) or "K2" in (l["a"], l["b"])):
+            assert l["tech"] == "sneakernet"
+    assert {tuple(sorted((l["a"], l["b"]))) for l in eng.links() if l["kind"] == "backbone"} == \
+        {("A1", "HQ"), ("B1", "HQ"), ("C1", "HQ")}
+
+
+def test_nothing_readable_is_in_flight():
+    eng = Engine(7, True)
+    seen = 0
+    for _ in range(40):
+        eng.step(1)
+        for pkt, sealed, n in eng.inflight:
+            seen += 1
+            assert "CONVOY" not in sealed and "REPORT" not in sealed and "author" not in sealed
+    assert seen
+
+
+def test_encryption_does_not_change_outcomes():
+    """The same seed still gives the same story as before link encryption existed."""
+    from sim.engine import SimPair
+    p = SimPair(7, autoplay=True)
+    p.step(540)
+    m = p.on.metrics()
+    assert m["ejected"] == ["A3", "B2", "C3"] and m["accuracy_total"] >= 0.9
