@@ -236,3 +236,4 @@ u.yes { color:var(--ok); } u.no { color:var(--bad); }
 #legend div { display:flex; align-items:center; gap:7px; white-space:nowrap; }
 #legend i { display:inline-block; width:22px; height:0; border-top:2px solid #4cc9ff; }
 #legend i.bb { border-top:3px dashed #ffd166; } #legend i.cr { border-top:2px dotted #4cc9ff; } #legend i.lk { border:0; width:auto; height:auto; color:#cfe8ff; font-style:normal; width:22px; text-align:center; }
+#controls select { flex:none; min-width:max-content; }

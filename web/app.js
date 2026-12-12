@@ -197,7 +197,7 @@
       if (q.get('mockt')) NJMock.seek(parseFloat(q.get('mockt')));
       if (q.get('freeze')) NJMock.pause(true);
       if (q.get('speed')) NJMock.cmd({ cmd: 'speed', value: parseInt(q.get('speed'), 10) });
-      if (q.get('demo')) q.get('demo').split(',').forEach(function (c) { var p = c.split(':'); NJMock.cmd({ cmd: p[0], node: p[1], value: p[2] === undefined ? undefined : p[2] === 'true' }); });
+      if (q.get('demo')) q.get('demo').split(',').forEach(function (c) { var p = c.split(':'); NJMock.cmd({ cmd: p[0], node: p[1], kind: p[1], value: p[2] === undefined ? undefined : p[2] === 'true' }); });
       NJMock.start(ingest);
     }
   });

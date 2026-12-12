@@ -18,7 +18,7 @@
   var LEADER = { A: 'A1', B: 'B1', C: 'C1' };
   var DEF = { A3: { kind: 'tamperer', start: 100, ej: 150 }, B2: { kind: 'liar', start: 150, ej: 188 },
     C3: { kind: 'sleeper', start: 330, ej: 405 } };
-  var DEFSP = [{ t: 265, from: 'B3', to: 'B1' }, { t: 395, from: 'C4', to: 'C1' }];
+  var DEFSP = [{ t: 265, from: 'HQ', to: 'B1', kind: 'ASSESSMENT' }, { t: 395, from: 'HQ', to: 'C1', kind: 'TASKING' }];
   var S;
 
   function reset() {
@@ -108,7 +108,7 @@
         out.push({ id: 'x' + s, from: 'A3', to: s % 6 ? 'A1' : 'A2', type: 'REPORT', sent: s, arrive: s + 2, tampered: true });
     }
     S.spoofs.forEach(function (sp) {
-      if (t >= sp.t && t < sp.t + 3) out.push({ id: 'f' + sp.t, from: sp.from, to: sp.to, type: 'REPORT', sent: sp.t, arrive: sp.t + 3, tampered: false, forged: true, encrypted: false });
+      if (t >= sp.t && t < sp.t + 3) out.push({ id: 'f' + sp.t, from: sp.from, to: sp.to, type: sp.kind || 'REPORT', sent: sp.t, arrive: sp.t + 3, tampered: false, forged: true, encrypted: false });
     });
     if (S.view === 'on') Object.keys(S.script).forEach(function (id) {
       var sc = S.script[id];
@@ -151,10 +151,10 @@
     E(200, 'dissemination', 'BLACKOUT: backbone down, clusters isolated, couriers carry bundles', 'HQ', 'alert', 'blackout', true);
     E(212, 'dissemination', 'K1 picked up 3 bundles at A1', 'K1', 'info', 'info', true);
     E(246, 'dissemination', 'K1 delivered 3 reports to HQ by courier', 'K1', 'ok', 'info', true);
-    E(268, 'processing', 'Forged message claiming to be from B3 rejected by B1: signature does not match', 'B1', 'alert', 'forged', true,
-      'The author signature was not made with B3\u2019s key, so the message was dropped at the first hop');
-    E(398, 'processing', 'Forged message claiming to be from C4 rejected by C1: signature does not match', 'C1', 'alert', 'forged', true,
-      'The author signature was not made with C4\u2019s key, so the message was dropped at the first hop');
+    E(268, 'processing', 'Forged ASSESSMENT claiming to be from HQ rejected by B1: signature does not match', 'B1', 'alert', 'forged', true,
+      'The author signature was not made with HQ\u2019s key, so the message was dropped at the first hop');
+    E(398, 'processing', 'Forged TASKING claiming to be from HQ rejected by C1: signature does not match', 'C1', 'alert', 'forged', true,
+      'The author signature was not made with HQ\u2019s key, so the message was dropped at the first hop');
     E(320, 'dissemination', 'Backbone restored, links re-synced', 'HQ', 'ok', 'blackout', true);
     E(350, 'analysis', 'C3 report r_9d on CP6 contradicted by quorum', 'C3', 'alert', 'evidence', true);
     E(372, 'feedback', 'C1 trust in C3 fell to 0.41 (was 0.90)', 'C3', 'warn', 'evidence', true);
@@ -276,11 +276,11 @@
           text: 'HQ silent for 30 s: A1 (lowest-id live leader) takes over tasking and assessments', why: 'Every node fuses locally; the assessor role passes to the lowest-id live leader' });
       }
     } else if (c.cmd === 'spoof') {
-      var f = POS[c.node] ? c.node : 'B3', to = f.charAt(1) === '1' ? 'HQ' : f.charAt(0) + '1';
-      S.spoofs.push({ t: S.t, from: f, to: to });
+      var kind = c.kind === 'TASKING' ? 'TASKING' : 'ASSESSMENT', to = ['A1', 'B1', 'C1'][S.spoofs.length % 3];
+      S.spoofs.push({ t: S.t, from: 'HQ', to: to, kind: kind });
       S.extra.push({ seq: 100000 + S.extra.length, t: S.t + 3, kind: 'forged', stage: 'processing', node: to, severity: 'alert',
-        text: 'Forged message claiming to be from ' + f + ' rejected by ' + to + ': signature does not match', why: 'The author signature was not made with ' + f + '\u2019s key' });
-    } else if (c.cmd === 'node_offline' && POS[c.node]) {
+        text: 'Forged ' + kind + ' claiming to be from HQ rejected by ' + to + ': signature does not match', why: 'The author signature was not made with HQ\u2019s key' });
+    } else if ((c.cmd === 'offline' || c.cmd === 'node_offline') && POS[c.node]) {
       if (c.value === false) delete S.offline[c.node]; else S.offline[c.node] = true;
       note(c.node + (c.value === false ? ' is back online' : ' went offline'), c.node, c.value === false ? 'ok' : 'warn', 'node');
     }
