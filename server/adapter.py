@@ -12,12 +12,14 @@ Engine protocol (what the runner calls):
     set_speed(v)         only labels the snapshot; the runner paces the steps
     set_autoplay(flag)
     node_ids()
+    finished             True once the scenario length is reached
 """
 from sim.engine import SimPair
 
 
 def new_engine(seed: int | None = None):
-    return SimPair(seed) if seed is not None else SimPair()
+    """A fresh run with the scripted scenario ON (autoplay can be turned off by command)."""
+    return SimPair(seed, autoplay=True) if seed is not None else SimPair(autoplay=True)
 
 
 def drain_events(eng) -> list[dict]:
