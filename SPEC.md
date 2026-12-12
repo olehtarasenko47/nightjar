@@ -420,7 +420,7 @@ Goal: Oleh can see and understand what the system is doing at any moment, in pla
 
 ## 20. Judging focus and final scope (Amendment 2, Oleh, 12 Dec)
 
-Context: judging 18:00, 3 minutes per team including questions (SpyHack 2026 guide). Targets: Intelligence Evolved (lead), Going Dark (support); CC1 unknown (pending brief). Everything on screen must earn marks against a judged criterion, or be hidden.
+Context: judging 18:00, 3 minutes per team including questions (SpyHack 2026 guide). Targets: **From Manchester with Love (lead; CC1 is the NCSC problem-book item, 'build trust in a system made of untrusted parts')**, with Intelligence Evolved and Going Dark as supporting fits. From Manchester with Love criteria, in order: technical execution; problem understanding (a focused part of the problem, why it matters, who has it); security and robustness; innovation; presentation; impact and feasibility (route to real use, cost, scale, data). Prepare a one-sentence problem statement and be honest about what is left. Everything on screen must earn marks against a judged criterion, or be hidden.
 
 **Optional HQ.** HQ is a convenience, not a dependency. A KILL HQ command takes it offline. Every node fuses locally from the reports it holds. If HQ is silent for 30 s, the lowest-id live leader takes over tasking and assessments; others keep re-verifying it. Accuracy must hold after HQ dies.
 
