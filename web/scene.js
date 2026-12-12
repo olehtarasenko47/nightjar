@@ -1,0 +1,166 @@
+/* Map scene: links, nodes, gauges, labels, checkpoints. No per-frame allocations. */
+(function () {
+  'use strict';
+  var COL = { ok: '#39ff88', doubt: '#ffb020', hostile: '#ff3355', ejected: '#5b6672', courier: '#4cc9ff' };
+  var TXT = '#cfe8ff', FONT = 'ui-monospace, Menlo, Consolas, monospace', TAU = Math.PI * 2;
+  var DASH = [12, 9], NODASH = [], RING = [4, 5];
+  NJ.COL = COL;
+
+  NJ.nodeColor = function (n) {
+    if (n.state === 'ejected') return COL.ejected;
+    if (n.role === 'courier' && n.state === 'ok') return COL.courier;
+    return COL[n.state] || COL.ok;
+  };
+  NJ.nodeRadius = function (n) { return n.role === 'hq' ? 17 : n.role === 'courier' ? 6 : n.leader ? 12 : 9; };
+
+  function drawLinks(c, now, d) {
+    var i, l, a, b;
+    c.lineCap = 'round';
+    for (i = 0; i < NJ.links.length; i++) {
+      l = NJ.links[i]; if (l.kind === 'backbone') continue;
+      if (!l.active) continue;
+      c.globalAlpha = (l.a.role === 'courier' || l.b.role === 'courier') ? 0.9 : 1;
+      c.strokeStyle = 'rgba(76,201,255,0.28)'; c.lineWidth = 1.4;
+      c.beginPath(); c.moveTo(NJ.MX + l.a.x, NJ.MY + l.a.y); c.lineTo(NJ.MX + l.b.x, NJ.MY + l.b.y); c.stroke();
+    }
+    for (i = 0; i < NJ.links.length; i++) {
+      l = NJ.links[i]; if (l.kind !== 'backbone') continue;
+      a = l.a; b = l.b;
+      c.globalAlpha = NJ.bo >= 1 ? 0.45 : d * NJ.bbAlpha;
+      c.setLineDash(NJ.bo < 1 ? DASH : RING);
+      c.lineDashOffset = -now / 35;
+      c.strokeStyle = NJ.bo < 1 ? '#ffd166' : '#5b6672'; c.shadowColor = '#ffb020'; c.shadowBlur = NJ.bo < 1 ? 12 : 0; c.lineWidth = NJ.bo < 1 ? 3 : 1.5;
+      c.beginPath(); c.moveTo(NJ.MX + a.x, NJ.MY + a.y); c.lineTo(NJ.MX + b.x, NJ.MY + b.y); c.stroke();
+    }
+    c.setLineDash(NODASH); c.shadowBlur = 0; c.globalAlpha = 1;
+  }
+
+
+  var PCOL = { REPORT: '#4cc9ff', TASKING: '#ffffff', ASSESSMENT: '#ffd166', REVOCATION: '#ff3355', ACK: '#9fb4c7', RECEIPT: '#9fb4c7' };
+  function ease(p) { return p <= 0 ? 0 : p >= 1 ? 1 : p < 0.5 ? 2 * p * p : 1 - 2 * (1 - p) * (1 - p); }
+
+  function drawTrails(c, d) {
+    var i, j, n, m, pi, pj;
+    c.lineWidth = 3; c.lineCap = 'round'; c.strokeStyle = COL.courier;
+    for (i = 0; i < NJ.dn.length; i++) {
+      n = NJ.dn[i]; if (n.role !== 'courier' || !n.tr || n.state === 'ejected') continue;
+      m = n.tr.length / 2;
+      for (j = 0; j < m - 1; j++) {
+        pi = ((n.trI + 1 + j) % m) * 2; pj = ((n.trI + 2 + j) % m) * 2;
+        if (n.tr[pi] < -900 || n.tr[pj] < -900) continue;
+        c.globalAlpha = Math.max(d, 0.85) * 0.55 * (j + 1) / m;
+        c.beginPath(); c.moveTo(NJ.MX + n.tr[pi], NJ.MY + n.tr[pi + 1]); c.lineTo(NJ.MX + n.tr[pj], NJ.MY + n.tr[pj + 1]); c.stroke();
+      }
+    }
+    c.globalAlpha = 1;
+  }
+
+  function drawPackets(c, now, d) {
+    var i, j, k, p, f, e0, e1, ax, ay, bx, by, dx, dy, col, al, ang, fl;
+    c.lineCap = 'round';
+    for (i = 0; i < NJ.packets.length; i++) {
+      p = NJ.packets[i]; f = (NJ.simT - p.sent) / Math.max(0.5, p.arrive - p.sent);
+      if (f < 0 || f > 1) continue;
+      ax = NJ.MX + p.from.x; ay = NJ.MY + p.from.y; dx = (p.to.x - p.from.x); dy = (p.to.y - p.from.y);
+      col = p.tampered ? COL.hostile : (PCOL[p.type] || '#fff');
+      al = p.tampered ? 0.45 + 0.55 * (Math.sin(now / 38 + i * 2.3) > -0.2 ? 1 : 0.1) : 1;
+      c.strokeStyle = col; c.fillStyle = col; c.shadowColor = col; c.shadowBlur = 12;
+      for (j = 0; j < 4; j++) {
+        e0 = ease(f - 0.3 + j * 0.075); e1 = ease(f - 0.3 + (j + 1) * 0.075);
+        c.globalAlpha = al * (0.18 + 0.2 * j); c.lineWidth = 2 + j * 1.3;
+        c.beginPath(); c.moveTo(ax + dx * e0, ay + dy * e0); c.lineTo(ax + dx * e1, ay + dy * e1); c.stroke();
+      }
+      e1 = ease(f); bx = ax + dx * e1; by = ay + dy * e1;
+      c.globalAlpha = al; c.beginPath(); c.arc(bx, by, p.type === 'REVOCATION' ? 6 : 4.4, 0, TAU); c.fill();
+      c.shadowBlur = 0; c.fillStyle = '#fff'; c.globalAlpha = al * 0.9;
+      c.beginPath(); c.arc(bx, by, 2, 0, TAU); c.fill();
+      if (p.tampered) {
+        c.strokeStyle = '#ffb020'; c.lineWidth = 1.4; fl = Math.floor(now / 70);
+        for (k = 0; k < 3; k++) {
+          ang = Math.sin(fl * 12.9898 + k * 78.233 + i) * 43758.5453; ang = (ang - Math.floor(ang)) * TAU;
+          c.globalAlpha = 0.9; c.beginPath(); c.moveTo(bx + Math.cos(ang) * 4, by + Math.sin(ang) * 4);
+          c.lineTo(bx + Math.cos(ang) * 11, by + Math.sin(ang) * 11); c.stroke();
+        }
+      }
+    }
+    c.shadowBlur = 0; c.globalAlpha = 1;
+  }
+
+  function drawNode(c, n, now, d) {
+    var x = NJ.MX + n.x, y = NJ.MY + n.y, r = n.r, col = n.col, age, ej = n.state === 'ejected';
+    c.globalAlpha = n.role === 'hq' ? d : Math.max(d, 0.85);
+    age = (now - n.pulse) / 1400;
+    if (age >= 0 && age < 1) {
+      c.strokeStyle = n.pcol; c.globalAlpha *= (1 - age) * 0.9; c.lineWidth = 2;
+      c.beginPath(); c.arc(x, y, r + 6 + age * 38, 0, TAU); c.stroke();
+      c.globalAlpha = n.role === 'hq' ? d : Math.max(d, 0.85);
+    }
+    c.shadowColor = col; c.shadowBlur = ej ? 0 : 14 + 5 * Math.sin(now / 520 + n.phase);
+    c.fillStyle = col; c.globalAlpha *= 0.16; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
+    c.globalAlpha = n.role === 'hq' ? d : Math.max(d, 0.85);
+    c.strokeStyle = col; c.lineWidth = n.role === 'hq' ? 3 : 2.2;
+    c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke();
+    c.beginPath(); c.arc(x, y, r * 0.42, 0, TAU); c.fillStyle = col; c.fill();
+    c.shadowBlur = 0;
+    c.strokeStyle = 'rgba(207,232,255,0.12)'; c.lineWidth = 3;
+    c.beginPath(); c.arc(x, y, r + 7, 0, TAU); c.stroke();
+    c.strokeStyle = col; c.lineWidth = 3;
+    c.beginPath(); c.arc(x, y, r + 7, -Math.PI / 2, -Math.PI / 2 + TAU * n.gv); c.stroke();
+    if (n.role === 'courier' && !ej) {
+      c.strokeStyle = col; c.lineWidth = 1.4; c.setLineDash(RING); c.lineDashOffset = -now / 60;
+      c.beginPath(); c.arc(x, y, r + 13, 0, TAU); c.stroke(); c.setLineDash(NODASH);
+    }
+    if (NJ.god && n.truth !== 'honest' && n.truth) {
+      c.strokeStyle = COL.hostile; c.lineWidth = 1.6; c.setLineDash(RING);
+      c.beginPath(); c.arc(x, y, r + 13, 0, TAU); c.stroke(); c.setLineDash(NODASH);
+    }
+  }
+
+  function drawLabels(c, d) {
+    var i, n;
+    c.textAlign = 'center'; c.textBaseline = 'top';
+    for (i = 0; i < NJ.dn.length; i++) {
+      n = NJ.dn[i];
+      c.globalAlpha = n.state === 'ejected' ? 0.55 : n.role === 'hq' ? d : Math.max(d, 0.85);
+      c.font = (n.role === 'hq' ? 'bold 17px ' : n.leader ? 'bold 14px ' : '13px ') + FONT;
+      c.fillStyle = TXT;
+      if (n.role === 'courier') {
+        c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = COL.courier; c.font = 'bold 13px ' + FONT;
+        c.fillText(n.id + ' [' + n.store + ']', NJ.MX + n.x + n.r + 20, NJ.MY + n.y); c.textAlign = 'center'; c.textBaseline = 'top';
+      } else c.fillText(n.id, NJ.MX + n.x, NJ.MY + n.y + n.r + 12);
+      if (NJ.god && n.truth && n.truth !== 'honest') {
+        c.font = 'bold 11px ' + FONT; c.fillStyle = COL.hostile;
+        c.fillText(n.truth.toUpperCase(), NJ.MX + n.x, NJ.MY + n.y + n.r + 28);
+      }
+    }
+    c.globalAlpha = 1;
+  }
+
+  function drawCheckpoints(c, now, d) {
+    var i, p, x, y, s = 10;
+    c.textAlign = 'center'; c.textBaseline = 'top'; c.font = '12px ' + FONT; c.lineWidth = 1.6;
+    for (i = 0; i < NJ.cps.length; i++) {
+      p = NJ.cps[i]; x = NJ.MX + p.x; y = NJ.MY + p.y;
+      c.globalAlpha = d * (0.75 + 0.15 * Math.sin(now / 700 + i));
+      c.strokeStyle = TXT; c.fillStyle = 'rgba(207,232,255,0.1)';
+      c.beginPath(); c.moveTo(x, y - s); c.lineTo(x + s, y); c.lineTo(x, y + s); c.lineTo(x - s, y); c.closePath();
+      c.fill(); c.stroke();
+      c.fillStyle = TXT; c.fillText(p.id, x, y + s + 3);
+      if (NJ.god) { c.fillStyle = COL.doubt; c.fillText(p.truth || '', x, y + s + 17); }
+    }
+    c.globalAlpha = 1;
+  }
+
+  NJ.draw = function (c, now) {
+    var d = 1 - 0.65 * NJ.bo, i;
+    c.setTransform(NJ.k, 0, 0, NJ.k, 0, 0);
+    c.clearRect(0, 0, 1920, 1080);
+    c.globalAlpha = d; c.drawImage(NJ.back, 0, 0, 1920, 1080); c.globalAlpha = 1;
+    drawLinks(c, now, d);
+    drawTrails(c, d);
+    drawPackets(c, now, d);
+    for (i = 0; i < NJ.dn.length; i++) drawNode(c, NJ.dn[i], now, d);
+    drawLabels(c, d);
+    drawCheckpoints(c, now, d);
+  };
+})();
