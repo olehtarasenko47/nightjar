@@ -143,24 +143,16 @@ def publish(eng, task):
     ab = create_bundle(eng, who, "ASSESSMENT", body)
     task.rev, task.last_n, task.last_pub = rev, len(held), eng.t
     truth = eng.ground.truth(task.cp, task.t0)
-    evidence = []
-    for b in held:
-        a = b.author
-        agree = b.body["value"] == res["value"]
-        note = ("agrees with the verdict" if agree else f"contradicts the verdict ({res['value']})")
-        if a in res["clipped"]:
-            note += "; weight clipped to the 40% share cap"
-        elif eng.nodes[a].cluster in res["capped"]:
-            note += f"; cluster {eng.nodes[a].cluster} weight capped"
-        evidence.append({"author": a, "value": b.body["value"], "weight": round(res["weights"][a], 3),
-                         "grade": grades[a], "note": note})
-        eng.graded.add((task.id, a))
-        if not agree:
-            eng.flagged.add((task.id, a))
+    evidence = evidence_rows(eng, held, res, grades)
+    for b in held:                       # totals count every report, not just the ones shown
+        eng.graded.add((task.id, b.author))
+        if b.body["value"] != res["value"]:
+            eng.flagged.add((task.id, b.author))
     eng.assess[task.id] = {"task_id": task.id, "checkpoint": task.cp, "value": res["value"],
                            "confidence": body["confidence"], "grade": grade, "rev": rev,
                            "correct": res["value"] == truth, "pub_t": eng.t, "n": len(held),
-                           "t0": task.t0, "evidence": evidence, "assessor": who}
+                           "t0": task.t0, "evidence": evidence[:C.EVIDENCE_CAP], "evidence_n": len(held),
+                           "assessor": who}
     count(eng, "analysis")
     glist = ", ".join(f"{a} {g}" for a, g in sorted(grades.items()))
     eng.emit("assessment", "analysis",
@@ -169,6 +161,22 @@ def publish(eng, task):
              node=who, severity="ok", why=f"{fusion.explain(res)}. Report grades: {glist}")
     if eng.trust_on:
         trust.evaluate(eng, hq, ab)
+
+
+def evidence_rows(eng, held, res, grades):
+    """One row per fused report, heaviest first (the snapshot keeps only the top EVIDENCE_CAP)."""
+    rows = []
+    for b in held:
+        a = b.author
+        agree = b.body["value"] == res["value"]
+        note = "agrees with the verdict" if agree else f"contradicts the verdict ({res['value']})"
+        if a in res["clipped"]:
+            note += "; weight clipped to the 40% share cap"
+        elif eng.nodes[a].cluster in res["capped"]:
+            note += f"; cluster {eng.nodes[a].cluster} weight capped"
+        rows.append({"author": a, "value": b.body["value"], "weight": round(res["weights"][a], 3),
+                     "grade": grades[a], "note": note})
+    return sorted(rows, key=lambda r: (-r["weight"], r["author"]))
 
 
 def issue_ack(eng):

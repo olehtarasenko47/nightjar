@@ -69,6 +69,7 @@ def assessment_rows(view, on, off):
         rec = view.assess.get(tid) or (on.assess.get(tid) if on else None) or off.assess.get(tid)
         row = {k: rec[k] for k in ("task_id", "checkpoint", "value", "confidence", "grade", "correct", "rev")}
         row["evidence"] = rec["evidence"]
+        row["evidence_n"] = rec["evidence_n"]
         row["assessor"] = rec["assessor"]
         for key, e in (("mode_on", on), ("mode_off", off)):
             if e is not None and tid in e.assess:
