@@ -39,6 +39,29 @@ def frames(ws, n):
     return [json.loads(ws.recv(timeout=5)) for _ in range(n)]
 
 
+def story(ws, cmd):
+    """Full scripted 540 s run at 6x (about 10 s wall): the section 17 outcome."""
+    cmd({"cmd": "speed", "value": 6})
+    cmd({"cmd": "reset", "seed": 7})
+    while json.loads(ws.recv(timeout=5))["t"] >= 5:      # skip frames queued before the reset
+        pass
+    biggest, last = 0, None
+    while True:
+        raw = ws.recv(timeout=10)
+        biggest = max(biggest, len(raw))
+        last = json.loads(raw)
+        if last["t"] >= 540:
+            break
+    on, off = last["metrics"]["on"], last["metrics"]["off"]
+    print(f"story: t={last['t']} ON acc {on['accuracy_total']} OFF acc {off['accuracy_total']} "
+          f"ejected {on['ejected']} time_to_eject {on['time_to_eject']} max frame {biggest} B")
+    check(sorted(on["ejected"]) == ["A3", "B2", "C3"], "all three attackers ejected, no honest node")
+    check(not off["ejected"], "OFF mesh ejects nobody")
+    check(on["accuracy_total"] > off["accuracy_total"], "ON accuracy beats OFF")
+    check(biggest < 30000, "max frame under 30 KB over the full story")
+    check(all(a["checkpoint"] for a in last["assessments"]) and last["assessments"], "assessments present")
+
+
 def main():
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -95,8 +118,8 @@ def main():
             check(frames(ws, 3)[-1]["t"] < 20, "replay streams the recording")
             cmd({"cmd": "replay", "name": "live"})
             cmd({"cmd": "reset", "seed": 7})
-            cmd({"cmd": "speed", "value": 1})
             check(any(f["t"] < 5 for f in frames(ws, 40)), "reset restarts the run")
+            story(ws, cmd)
     finally:
         rec.unlink(missing_ok=True)
         srv.terminate()
