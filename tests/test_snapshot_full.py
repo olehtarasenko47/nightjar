@@ -5,8 +5,9 @@ from sim.engine import SimPair
 
 NODE = {"id": str, "x": (int, float), "y": (int, float), "role": str, "cluster": str, "leader": bool,
         "state": str, "truth_behaviour": str, "trust_hq": (int, float), "trust_consensus": (int, float),
-        "ejected": bool, "store": int}
-PACKET = {"id": str, "from": str, "to": str, "type": str, "sent": int, "arrive": int, "tampered": bool}
+        "ejected": bool, "store": int, "online": bool}
+PACKET = {"id": str, "from": str, "to": str, "type": str, "sent": int, "arrive": int, "tampered": bool,
+          "encrypted": bool}
 EVENT = {"seq": int, "t": int, "kind": str, "stage": str, "text": str, "node": str, "severity": str}
 ASSESS = {"task_id": str, "checkpoint": str, "value": str, "confidence": (int, float), "grade": str,
           "correct": bool, "rev": int}
@@ -39,6 +40,7 @@ def check(snap):
     for lk in snap["links"]:
         assert lk["kind"] in ("radio", "backbone") and isinstance(lk["active"], bool)
         assert lk["a"] in ids and lk["b"] in ids
+        assert lk["tech"] in ("BLE / Wi-Fi Direct", "LoRa", "sneakernet")
     for p in snap["packets"]:
         typed(p, PACKET)
         assert p["from"] in ids and p["to"] in ids and p["arrive"] >= p["sent"]
@@ -48,9 +50,15 @@ def check(snap):
         typed(e, EVENT)
         assert e["severity"] in ("info", "ok", "warn", "alert") and e["seq"] >= 1
     assert snap["cycle"]["stage"] in STAGES and set(snap["cycle"]["counts"]) == STAGES
+    assert snap["authority"]["hq"] in ("up", "down") and snap["authority"]["assessor"] in ids
     assert len(snap["assessments"]) <= 8
     for a in snap["assessments"]:
         typed(a, ASSESS)
+        assert a["assessor"] in ids and a["evidence"]
+        for ev in a["evidence"]:
+            typed(ev, {"author": str, "value": str, "weight": (int, float), "grade": str, "note": str})
+            assert ev["author"] in ids and ev["value"] in ("CLEAR", "PATROL", "CONVOY")
+            assert len(ev["grade"]) == 2 and ev["grade"][0] in "ABCDEF" and ev["grade"][1] in "123456"
         for badge in ("mode_on", "mode_off"):
             if badge in a:
                 assert set(a[badge]) == {"value", "correct"}
@@ -88,3 +96,37 @@ def test_pair_view_switch_keeps_schema():
     check(p.snapshot())
     p.set_view("on")
     check(p.snapshot())
+
+
+def test_frames_stay_valid_through_hq_loss_offline_and_spoof():
+    p = SimPair(7, autoplay=True)
+    for i in range(540):
+        p.step(1)
+        if i == 50:
+            p.node_offline("C2")
+        if i == 90:
+            p.spoof("ASSESSMENT")
+        if i == 150:
+            p.node_online("C2")
+        if i == 380:
+            p.kill_hq()
+        check(p.snapshot())
+    snap = p.snapshot()
+    assert snap["authority"] == {"hq": "down", "assessor": "A1"}
+
+
+def test_evidence_weights_reflect_trust_and_caps():
+    p = SimPair(7, autoplay=True)
+    p.step(300)
+    rows = p.snapshot()["assessments"]
+    on = [a for a in rows if a["task_id"] == "T6"][0]
+    liar = [ev for ev in on["evidence"] if ev["author"] == "B2"]
+    if liar:
+        assert liar[0]["value"] != on["value"] and "contradicts" in liar[0]["note"]
+    for a in rows:
+        ev = a["evidence"]
+        total = sum(e["weight"] for e in ev)
+        for cl in {e["author"][0] for e in ev}:
+            assert sum(e["weight"] for e in ev if e["author"][0] == cl) <= 1.0 + 1e-6, "cluster cap"
+        if len(ev) > 2:
+            assert max(e["weight"] for e in ev) <= 0.4 * total + 1e-2, "author share cap"
