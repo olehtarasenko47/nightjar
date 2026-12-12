@@ -189,3 +189,29 @@ u.yes { color:var(--ok); } u.no { color:var(--bad); }
 #left, #ribbon, #chips, #nodef, #trustTabBtn, #tab-trustTab { display:none !important; }
 .grp.right { margin-left:auto; }
 #controls { padding:5px 14px; } 
+
+/* scoreboard (Amendment 2) */
+#head { padding:4px 14px 0; }
+#rowA { height:42px; gap:16px; }
+#brand b { font-size:19px; letter-spacing:6px; } #brand span { margin-top:3px; font-size:9px; letter-spacing:2px; }
+#clock { font-size:16px; } #clock #feed { margin-left:10px; font-size:10px; }
+#caption { flex:1; min-width:0; margin:0; height:auto; font-size:13px; }
+#caption span { overflow:hidden; text-overflow:ellipsis; }
+#stagetag { flex:none; display:flex; align-items:center; gap:7px; border:1px solid #1d3a4d; padding:3px 9px; font-size:10px; letter-spacing:1px; background:rgba(11,22,32,0.7); max-width:34%; overflow:hidden; white-space:nowrap; }
+#stagetag b { color:var(--gold); letter-spacing:2px; } #stagetag span { color:#9fb4c7; overflow:hidden; text-overflow:ellipsis; }
+#score { display:flex; gap:6px; height:94px; margin:2px 0 4px; }
+.tile { position:relative; flex:1 1 0; min-width:0; border:1px solid #1d3a4d; background:linear-gradient(180deg,rgba(14,28,40,0.85),rgba(8,14,22,0.85)); padding:5px 6px 4px; overflow:hidden; display:flex; flex-direction:column; }
+.tile .tag { font-size:7.5px; letter-spacing:1.3px; color:var(--gold); white-space:nowrap; opacity:.9; }
+.tile .num { font-size:clamp(24px,2.3vw,42px); font-weight:bold; line-height:1.1; margin-top:2px; color:var(--text); text-shadow:0 0 14px currentColor; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.tile .num small { font-size:.45em; margin-left:3px; opacity:.7; font-weight:normal; text-shadow:none; }
+.tile .lab { font-size:clamp(8px,.58vw,11px); letter-spacing:.4px; color:#9fb4c7; margin-top:auto; line-height:1.15; text-transform:uppercase; }
+.tile .sub { font-size:clamp(8px,.55vw,10px); color:var(--dim); line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.tile.flash { animation:tileflash 1s ease-out; }
+@keyframes tileflash { 0% { box-shadow:inset 0 0 18px rgba(76,201,255,0.6); } 100% { box-shadow:none; } }
+.tile.bad .num { color:var(--bad); } .tile.good .num { color:var(--ok); } .tile.warn .num { color:var(--doubt); }
+.tile.dials { flex:none; padding-right:4px; }
+.dialrow { display:flex; align-items:center; gap:2px; flex:1; }
+#delta { text-align:center; min-width:62px; } #delta small { display:block; font-size:7px; letter-spacing:1.5px; color:var(--dim); } #delta b { display:block; font-size:clamp(17px,1.5vw,26px); margin-top:2px; white-space:nowrap; text-shadow:0 0 12px currentColor; }
+@media (max-width:1250px) { .tile .lab { font-size:7px; } #stagetag span { display:none; } }
+.tile .tag { font-size:clamp(6.5px,.5vw,9px); letter-spacing:.5px; }
+#stagetag:not(.on) { display:none; }
