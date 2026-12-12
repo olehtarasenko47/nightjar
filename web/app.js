@@ -1,0 +1,95 @@
+/* Feed (mock or live /ws), snapshot ingest, interpolation, render loop. */
+(function () {
+  'use strict';
+  var q = new URLSearchParams(location.search), live = q.get('live') === '1';
+  var cv = document.getElementById('map'), ctx = cv.getContext('2d'), stage = document.getElementById('stage');
+  var tnow = document.getElementById('tnow'), feed = document.getElementById('feed');
+  var last = 0, lastSec = -1;
+  Object.assign(NJ, { dn: [], byId: {}, links: [], packets: [], cps: [], snap: null, simT: 0, bo: 0, bbAlpha: 1,
+    god: false, paused: false, k: 1, seen: {}, onEvent: [], onSnap: [] });
+
+  function resize() {
+    var s = Math.min(innerWidth / 1920, innerHeight / 1080), dpr = window.devicePixelRatio || 1;
+    stage.style.transform = 'translate(' + (innerWidth - 1920 * s) / 2 + 'px,' + (innerHeight - 1080 * s) / 2 + 'px) scale(' + s + ')';
+    NJ.k = s * dpr;
+    cv.width = Math.round(1920 * NJ.k); cv.height = Math.round(1080 * NJ.k);
+    NJ.buildBackdrop(NJ.k);
+  }
+
+  function ingest(s) {
+    var i, n, e, a, b, key;
+    if (NJ.paused) return;
+    NJ.snap = s;
+    if (Math.abs(NJ.simT - s.t) > 3 || s.t < NJ.simT - 1.5) NJ.simT = s.t;
+    else if (NJ.simT < s.t) NJ.simT += (s.t - NJ.simT) * 0.4;
+    for (i = 0; i < s.nodes.length; i++) {
+      e = s.nodes[i]; n = NJ.byId[e.id];
+      if (!n) {
+        n = NJ.byId[e.id] = { id: e.id, x: e.x, y: e.y, gv: e.trust_consensus != null ? e.trust_consensus : 1, pulse: -1e9, pcol: '#fff', phase: Math.random() * 6 };
+        NJ.dn.push(n);
+      }
+      n.tx = e.x; n.ty = e.y; n.role = e.role || 'cell'; n.leader = !!e.leader; n.state = e.state || 'ok';
+      n.truth = e.truth_behaviour; n.th = e.trust_hq; n.tc = e.trust_consensus != null ? e.trust_consensus : (e.trust_hq != null ? e.trust_hq : 1);
+      n.store = e.store || 0; n.ejected = !!e.ejected; n.cluster = e.cluster;
+      n.r = NJ.nodeRadius(n); n.col = NJ.nodeColor(n);
+    }
+    NJ.links = [];
+    for (i = 0; i < (s.links || []).length; i++) {
+      a = NJ.byId[s.links[i].a]; b = NJ.byId[s.links[i].b];
+      if (a && b) NJ.links.push({ a: a, b: b, kind: s.links[i].kind, active: s.links[i].active !== false });
+    }
+    NJ.packets = [];
+    for (i = 0; i < (s.packets || []).length; i++) {
+      e = s.packets[i]; a = NJ.byId[e.from]; b = NJ.byId[e.to];
+      if (a && b) NJ.packets.push({ id: e.id, from: a, to: b, type: e.type, sent: e.sent, arrive: e.arrive, tampered: !!e.tampered });
+    }
+    NJ.cps = (s.world && s.world.checkpoints) || [];
+    for (i = 0; i < (s.events || []).length; i++) {
+      e = s.events[i]; key = e.t + '|' + e.text;
+      if (NJ.seen[key]) continue;
+      NJ.seen[key] = 1;
+      n = NJ.byId[e.node];
+      if (n && performance.now() - n.pulse > 300) { n.pulse = performance.now(); n.pcol = e.severity === 'alert' ? '#ff3355' : e.severity === 'warn' ? '#ffb020' : '#39ff88'; }
+      for (a = 0; a < NJ.onEvent.length; a++) NJ.onEvent[a](e);
+    }
+    for (a = 0; a < NJ.onSnap.length; a++) NJ.onSnap[a](s);
+  }
+
+  function frame(ms) {
+    var dt = Math.min(0.1, (ms - last) / 1000), i, n, f, s = NJ.snap;
+    last = ms;
+    if (s) {
+      if (!NJ.paused) { NJ.simT += dt * (s.speed || 1); if (NJ.simT > s.t + 1) NJ.simT = s.t + 1; }
+      f = 1 - Math.exp(-dt * 14);
+      for (i = 0; i < NJ.dn.length; i++) {
+        n = NJ.dn[i]; n.x += (n.tx - n.x) * f; n.y += (n.ty - n.y) * f; n.gv += (n.tc - n.gv) * Math.min(1, dt * 4);
+      }
+      if (Math.floor(s.t) !== lastSec) { lastSec = Math.floor(s.t); tnow.textContent = 'T+' + lastSec; }
+      NJ.draw(ctx, ms);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  NJ.cmd = function (obj) {
+    if (live) fetch('/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj) }).catch(function () {});
+    else NJMock.cmd(obj);
+  };
+
+  function connect() {
+    var ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
+    ws.onopen = function () { feed.textContent = 'LIVE FEED'; };
+    ws.onmessage = function (m) { ingest(JSON.parse(m.data)); };
+    ws.onclose = function () { feed.textContent = 'LINK LOST, RETRYING'; setTimeout(connect, 1000); };
+  }
+
+  window.addEventListener('resize', resize);
+  resize();
+  if (live) connect();
+  else {
+    if (q.get('mockt')) NJMock.seek(parseFloat(q.get('mockt')));
+    if (q.get('freeze')) NJMock.pause(true);
+    if (q.get('speed')) NJMock.cmd({ cmd: 'speed', value: parseInt(q.get('speed'), 10) });
+    NJMock.start(ingest);
+  }
+  requestAnimationFrame(frame);
+})();

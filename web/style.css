@@ -1,0 +1,20 @@
+:root { --bg:#05080d; --line:#10202e; --water:#0b2a3d; --ok:#39ff88; --doubt:#ffb020; --bad:#ff3355;
+  --off:#5b6672; --cour:#4cc9ff; --gold:#ffd166; --text:#cfe8ff; }
+* { box-sizing:border-box; margin:0; padding:0; }
+html, body { width:100%; height:100%; background:var(--bg); overflow:hidden; color:var(--text);
+  font-family: ui-monospace, Menlo, Consolas, monospace; }
+#stage { position:absolute; left:0; top:0; width:1920px; height:1080px; transform-origin:0 0; background:var(--bg); }
+#map { position:absolute; left:0; top:0; width:1920px; height:1080px; }
+#brand { position:absolute; left:28px; top:18px; line-height:1; }
+#brand b { display:block; font-size:34px; letter-spacing:10px; color:var(--text); text-shadow:0 0 14px #4cc9ff88; }
+#brand span { display:block; margin-top:8px; font-size:13px; letter-spacing:4px; color:#6b8ba6; }
+#clock { position:absolute; left:28px; top:90px; font-size:22px; color:var(--gold); }
+#clock #feed { margin-left:18px; font-size:13px; letter-spacing:3px; color:#6b8ba6; }
+#nosignal { position:absolute; left:370px; width:1000px; top:130px; text-align:center; font-size:64px; font-weight:bold;
+  letter-spacing:22px; color:var(--bad); text-shadow:0 0 24px var(--bad); opacity:0; pointer-events:none; }
+#nosignal.on { opacity:1; animation:blink 0.9s steps(2,jump-none) infinite; }
+@keyframes blink { 0% { opacity:1; } 50% { opacity:0.15; } 100% { opacity:1; } }
+#scan { position:fixed; inset:0; pointer-events:none; z-index:5;
+  background:repeating-linear-gradient(to bottom, rgba(207,232,255,0.06) 0 1px, transparent 1px 3px); }
+#vig { position:fixed; inset:0; pointer-events:none; z-index:6;
+  background:radial-gradient(ellipse at center, transparent 52%, rgba(0,0,0,0.72) 100%); }
