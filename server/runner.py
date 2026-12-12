@@ -10,6 +10,7 @@ FPS = 20
 MAX_EVENTS = 60      # per frame per client (Amendment 1)
 LOG_KEEP = 1000      # events retained so late joiners get history
 RECORDED = Path(__file__).resolve().parent.parent / "recorded"
+SPEEDS = (0.25, 0.5, 1, 3, 6)
 BEHAVIOURS = ("liar", "tamperer", "sleeper", "honest")
 
 
@@ -54,6 +55,7 @@ class Runner:
                 self._ingest(adapter.drain_events(self.engine))
         snap = adapter.snapshot(self.engine)
         snap["t"] = round(snap["t"] + self.acc, 2)
+        snap["speed"] = self.speed
         return snap
 
     def _ingest(self, events, dedup=False):
@@ -136,10 +138,9 @@ class Runner:
 
     def _cmd_speed(self, b):
         v = b.get("value")
-        if v not in (1, 3, 6) or isinstance(v, bool):
-            raise CmdError("speed value must be 1, 3 or 6")
-        self.speed = v
-        self.engine.set_speed(v)
+        if v not in SPEEDS or isinstance(v, bool):
+            raise CmdError(f"speed value must be one of {SPEEDS}")
+        self.speed = v      # runner owns it: SimPair.set_speed truncates to int
 
     def _cmd_view(self, b):
         if b.get("value") not in ("on", "off"):
@@ -155,7 +156,6 @@ class Runner:
         if seed is not None and (not isinstance(seed, int) or isinstance(seed, bool)):
             raise CmdError("seed must be an integer")
         self.engine = adapter.new_engine(seed)
-        self.engine.set_speed(self.speed)
         self.acc = 0.0
         self.paused = False
         self.replay = None
