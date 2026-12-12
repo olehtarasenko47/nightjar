@@ -1,0 +1,3 @@
+- web split into 6 files (scene.js, backdrop.js) to stay under 400 lines; global NJ namespace
+- glue added a pause cmd (not in section 10) for Space key; WEB must post it
+- shared venv at ../.venv (host lacked pip/venv; apt-installed by user)
