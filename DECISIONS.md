@@ -3,3 +3,4 @@
 - shared venv at ../.venv (host lacked pip/venv; apt-installed by user)
 - Amendment 1 (Oleh approved): events get optional seq; server sends all undelivered events, max 60/frame; full activity log per SPEC section 19
 - Layout: activity log is a full-height right side window; map fits fully in the rest of the viewport; bottom teletype dropped (Oleh)
+- BACKLOG (Oleh, later, WEB-only, no sim/schema change): simplify the UI to be less overwhelming via progressive disclosure; all background work and data stay intact. Schedule in the M4 window after freeze.
