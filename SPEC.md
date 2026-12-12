@@ -417,3 +417,19 @@ Goal: Oleh can see and understand what the system is doing at any moment, in pla
 - **WEB** shows a log panel: newest at bottom, auto-scroll with pause on hover or key `L` toggle expand, severity colours, stage tag, `T+` timestamp, filter by stage chips and by node (click a node), and a "why" detail line where present. Replaces the 12-line teletype for detail; the teletype stays as a short strip.
 
 **Layout amendment (Oleh, 12 Dec):** the activity log is a full-height side window on the right, chat-style (newest at the bottom, auto-scroll, filters in its header), about 25% of the width. The map must fit completely in the remaining area at any browser size (no cropping, no scrollbars, letterbox if needed). The bottom teletype strip is dropped in favour of this panel. Other section 14 panels (ribbon, trust bars, assessments, dials, controls) are arranged by WEB around the map so nothing overlaps it; if space is tight, assessments go into a tab or section of the side window.
+
+## 20. Judging focus and final scope (Amendment 2, Oleh, 12 Dec)
+
+Context: judging 18:00, 3 minutes per team including questions (SpyHack 2026 guide). Targets: Intelligence Evolved (lead), Going Dark (support); CC1 unknown (pending brief). Everything on screen must earn marks against a judged criterion, or be hidden.
+
+**Optional HQ.** HQ is a convenience, not a dependency. A KILL HQ command takes it offline. Every node fuses locally from the reports it holds. If HQ is silent for 30 s, the lowest-id live leader takes over tasking and assessments; others keep re-verifying it. Accuracy must hold after HQ dies.
+
+**Scoreboard** (top strip, each tile tagged with its criterion): accuracy ON vs OFF (Analytical value); attackers caught and mean time-to-eject (Security, CC1); false ejections, expected 0 (Robustness); delivery ratio and median delay in blackout (Works when systems fail); accuracy after HQ loss (Decentralisation); reports graded and audit entries (Data handling and sourcing); forged messages rejected (Security); reports auto-processed vs flagged (Overload).
+
+**UI scope.** Keep: map, nodes, links labelled with real technology, packets, scoreboard, dials, stage tag, assessments with evidence drawer, audit trail (downloadable), controls: GO DARK, RESTORE, KILL HQ, ATTACK (node + behaviour), SPOOF, NODE OFFLINE/ONLINE, RESTART DEMO. The demo starts with the scripted scenario running; a manual sandbox is `?manual=1`. Cut from the UI: trust sparklines, stage and node log filters, ON/OFF map view toggle, 0.25x/0.5x speeds, the autoplay toggle, store counts, extra panels. Code may stay; screen may not.
+
+**Schema, Amendment 2 (optional keys only):** `authority: {hq: up|down, assessor: id}`; `assessments[].evidence` ([{author, value, weight, grade, note}]); `packets[].encrypted`; `nodes[].online`; `links[].tech`; `metrics.on.{forged_rejected, graded, audit, overload:{processed, flagged}, accuracy_post_hq_loss}`. No existing key changes. WEB tolerates absence.
+
+**Cuts:** courier routing is stretch only; battery, metadata hiding, link loss and message splitting are limits, not features.
+
+**Schedule:** sim freeze 16:00 (KILL HQ not passing tests 4 to 9 by 15:45 means drop it), all features frozen 16:30, rehearsal and backup video 16:30 to 17:45.
