@@ -6,6 +6,7 @@ from . import crypto, intel, mesh, scenario, snapshot, trust, world
 from .models import Event, Node
 
 CELL_IDS = [f"{c}{i}" for c in "ABC" for i in range(1, 5)]
+BEHAVIOURS = ("honest", "liar", "tamperer", "sleeper")
 STAGES = ("direction", "collection", "processing", "analysis", "dissemination", "feedback")
 
 
@@ -108,7 +109,7 @@ class Engine:
 
     def turn(self, node, behaviour):
         """Operator command: the node behaves as `behaviour` from now (a sleeper flips now)."""
-        if node in self.nodes and node != "HQ" and behaviour in ("honest", "liar", "tamperer", "sleeper"):
+        if node in self.nodes and node != "HQ" and behaviour in BEHAVIOURS:
             n = self.nodes[node]
             n.behaviour, n.active_from = behaviour, self.t
             self.emit("turn", "", f"Operator turned {node}: now behaving as {behaviour}",
@@ -197,7 +198,12 @@ class SimPair:
         elif name == "restore":
             self.restore()
         elif name == "turn":
-            self.turn(cmd["node"], cmd["behaviour"])
+            node, beh = cmd.get("node"), cmd.get("behaviour")
+            if node not in self.on.nodes or node == "HQ":
+                return {"ok": False, "error": f"cannot turn {node!r}"}
+            if beh not in BEHAVIOURS:
+                return {"ok": False, "error": f"unknown behaviour {beh!r}"}
+            self.turn(node, beh)
         elif name == "view":
             self.set_view(cmd.get("value"))
         elif name == "speed":
