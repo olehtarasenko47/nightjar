@@ -14,10 +14,12 @@ def full_run(kill=False, spoofs=0):
 
 
 def test_metric_keys_and_types():
-    m = full_run().snapshot()["metrics"]["on"]
+    p = SimPair(7, autoplay=True)
+    p.step(370)                      # before the scripted HQ loss at t=380
+    m = p.snapshot()["metrics"]["on"]
     assert isinstance(m["forged_rejected"], int) and m["forged_rejected"] == 0
-    assert isinstance(m["graded"], int) and m["graded"] > 20
-    assert isinstance(m["audit"], int) and m["audit"] > 20
+    assert isinstance(m["graded"], int) and m["graded"] > 15
+    assert isinstance(m["audit"], int) and m["audit"] > 15
     assert set(m["overload"]) == {"processed", "flagged"}
     assert m["overload"]["processed"] >= m["graded"] - 2
     assert 0 < m["overload"]["flagged"] < m["overload"]["processed"]

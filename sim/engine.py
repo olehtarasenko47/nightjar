@@ -37,6 +37,7 @@ class Engine:
         self.forged_rejected = 0
         self.audit_n = 0
         self.processed = 0
+        self.missed_slots = []  # scheduled taskings nobody issued (assessor down)
         self.graded = set()     # (task_id, author) reports that received a grade
         self.flagged = set()    # reports needing a human look: contradicted, tampered or forged
         self.boxes = {}

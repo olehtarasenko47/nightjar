@@ -24,7 +24,9 @@ def test_leader_takes_over_after_30s_and_accuracy_holds():
     snap = p.snapshot()
     assert snap["authority"] == {"hq": "down", "assessor": "A1"}
     take = [e for e in log if e["kind"] == "authority" and "takes over" in e["text"]]
-    assert len(take) == 1 and take[0]["node"] == "A1" and 380 + 30 < take[0]["t"] <= 380 + 45
+    assert len(take) == 1 and take[0]["node"] == "A1" and 380 < take[0]["t"] <= 380 + 45
+    silent = int(take[0]["text"].split("for ")[1].split(" s")[0])
+    assert silent >= 30, "takeover only after 30 s of silence from the last word heard"
     assert min(acc) >= 0.8 and acc[-1] >= 0.8
     assert set(p.on.ejected) <= ATTACKERS
     post = [a for a in snap["assessments"] if a["assessor"] == "A1"]

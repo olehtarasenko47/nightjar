@@ -30,6 +30,8 @@ def tick(eng):
     slot = eng.t >= C.TASK_FIRST and (eng.t - C.TASK_FIRST) % C.TASK_EVERY == 0
     collect(eng)
     if not eng.assessor_up():
+        if slot:
+            eng.missed_slots.append(eng.t)   # a scheduled task that nobody issued counts as a failure
         return
     if slot:
         issue_tasking(eng)
@@ -181,7 +183,8 @@ def issue_ack(eng):
 
 def metrics(eng):
     done = sorted(eng.assess.values(), key=lambda a: int(a["task_id"][1:]))
-    right = [a["correct"] for a in done]
+    outcomes = sorted([(a["t0"], a["correct"]) for a in done] + [(t, False) for t in eng.missed_slots])
+    right = [ok for _, ok in outcomes]
     delays = eng.report_delays
     post = [a["correct"] for a in done if eng.kill_t is not None and a["t0"] > eng.kill_t]
     out = {"accuracy_rolling": round(sum(right[-5:]) / len(right[-5:]), 3) if right else 0.0,

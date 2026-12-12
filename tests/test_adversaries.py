@@ -51,7 +51,7 @@ def test_sleeper_ejected():
     assert sum(before) / len(before) > 0.7
     run_until(eng, 330 + 240)
     assert "C3" in eng.ejected and eng.ejected["C3"] <= 570
-    assert "C3" in eng.nodes["HQ"].revoked
+    assert "C3" in eng.nodes[eng.assessor].revoked      # HQ itself is dead by t=380 in the script
 
 
 @pytest.mark.parametrize("seed", range(20))

@@ -1,4 +1,5 @@
-"""Scripted timeline (SPEC section 6). All times and ids live here."""
+"""Scripted timeline (SPEC section 6 and 20). All times and ids live here or in config.py."""
+from . import config as C
 
 # (node, behaviour, active_from)
 ATTACKERS = [("A3", "tamperer", 100), ("B2", "liar", 150), ("C3", "sleeper", 330)]
@@ -30,9 +31,15 @@ def clear(eng):
 
 
 def tick(eng):
-    """Narrate each scripted behaviour turning on."""
+    """Fire the scripted blackout and HQ loss, and narrate each scripted behaviour turning on."""
     if not eng.scripted:
         return
+    if eng.t == C.SCRIPT_DARK[0]:
+        eng.go_dark()
+    elif eng.t == C.SCRIPT_DARK[1]:
+        eng.restore()
+    elif eng.t == C.SCRIPT_KILL_HQ:
+        eng.kill_hq()
     for node, behaviour, t0 in ATTACKERS:
         n = eng.nodes[node]
         if t0 == eng.t and n.behaviour == behaviour and n.active_from == t0:
