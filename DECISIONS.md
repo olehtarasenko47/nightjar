@@ -4,3 +4,4 @@
 - Amendment 1 (Oleh approved): events get optional seq; server sends all undelivered events, max 60/frame; full activity log per SPEC section 19
 - Layout: activity log is a full-height right side window; map fits fully in the rest of the viewport; bottom teletype dropped (Oleh)
 - BACKLOG (Oleh, later, WEB-only, no sim/schema change): simplify the UI to be less overwhelming via progressive disclosure; all background work and data stay intact. Schedule in the M4 window after freeze.
+- BACKLOG (Oleh, dropped for now): autoplay toggle behaves oddly in the browser (server side verified OK, likely stale tab); explicit SCENARIO/MANUAL buttons and a build-stamp in /health and UI are optional later. Workaround: restart ./run.sh from nightjar/ and hard reload (Ctrl+Shift+R), or POST /cmd autoplay.
