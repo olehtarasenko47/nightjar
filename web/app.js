@@ -52,6 +52,10 @@
       }
       n.truth = e.truth_behaviour; n.th = e.trust_hq; n.tc = e.trust_consensus != null ? e.trust_consensus : (e.trust_hq != null ? e.trust_hq : 1);
       n.store = e.store || 0; n.ejected = !!e.ejected; n.cluster = e.cluster;
+      n.online = e.online !== false;
+      n.hqDown = n.role === 'hq' && s.authority && s.authority.hq === 'down';
+      n.off = !n.online || n.hqDown;
+      n.assessor = !!(s.authority && s.authority.assessor === n.id && n.role !== 'hq' && s.authority.hq === 'down');
       n.r = NJ.nodeRadius(n); n.col = NJ.nodeColor(n);
     }
     NJ.links = [];
@@ -179,6 +183,7 @@
       if (q.get('mockt')) NJMock.seek(parseFloat(q.get('mockt')));
       if (q.get('freeze')) NJMock.pause(true);
       if (q.get('speed')) NJMock.cmd({ cmd: 'speed', value: parseInt(q.get('speed'), 10) });
+      if (q.get('demo')) q.get('demo').split(',').forEach(function (c) { var p = c.split(':'); NJMock.cmd({ cmd: p[0], node: p[1], value: p[2] === undefined ? undefined : p[2] === 'true' }); });
       NJMock.start(ingest);
     }
   });

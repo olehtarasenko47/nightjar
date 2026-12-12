@@ -18,7 +18,21 @@
   var g = grp();
   darkBtn = btn(g, 'GO DARK', 'dark', function () { send({ cmd: 'go_dark' }); }, 'cut the backbone (blackout)');
   restoreBtn = btn(g, 'RESTORE', 'go', function () { send({ cmd: 'restore' }); }, 'bring the backbone back');
-  NJ.ctl.afterBasic = bar.lastChild;
+  var killBtn = btn(g, 'KILL HQ', 'dark', function () { send({ cmd: 'kill_hq' }); }, 'take HQ offline: the lowest-id live leader takes over');
+
+  var NODES = ['A1', 'A2', 'A3', 'A4', 'B1', 'B2', 'B3', 'B4', 'C1', 'C2', 'C3', 'C4', 'K1', 'K2'], BEH = ['liar', 'tamperer', 'sleeper'];
+  g = grp('NODE');
+  var selNode = el('select', '', '', g), selBeh = el('select', '', '', g), offBtn;
+  NODES.forEach(function (n) { el('option', '', n, selNode).value = n; }); selNode.value = 'B2';
+  BEH.forEach(function (n) { el('option', '', n, selBeh).value = n; });
+  btn(g, 'ATTACK', 'warn', function () { send({ cmd: 'turn', node: selNode.value, behaviour: selBeh.value }); }, 'turn the picked node: it starts lying, tampering or waking');
+  btn(g, 'SPOOF', 'warn', function () { send({ cmd: 'spoof', node: selNode.value }); }, 'inject a forged message claiming to be from the picked node');
+  offBtn = btn(g, 'NODE OFFLINE', '', function () {
+    var n = NJ.byId[selNode.value], online = !n || n.online !== false;
+    send({ cmd: 'node_offline', node: selNode.value, value: online });
+  }, 'take the picked node offline / bring it back');
+  function syncOff() { var n = NJ.byId[selNode.value]; offBtn.textContent = n && n.online === false ? 'NODE ONLINE' : 'NODE OFFLINE'; offBtn.classList.toggle('on', !!(n && n.online === false)); }
+  selNode.onchange = syncOff;
 
   g = grp('SPEED');
   SPEEDS.forEach(function (v) { speedBtns[v] = btn(g, v + 'x', '', function () { send({ cmd: 'speed', value: v }); }); });
@@ -44,6 +58,9 @@
     var k;
     for (k in speedBtns) speedBtns[k].classList.toggle('on', Math.abs(parseFloat(k) - (s.speed || 1)) < 1e-6);
     darkBtn.classList.toggle('on', !!s.blackout);
+    var down = s.authority && s.authority.hq === 'down';
+    killBtn.classList.toggle('on', !!down); killBtn.textContent = down ? 'HQ DOWN' : 'KILL HQ';
+    syncOff();
   });
   NJ.onReset.push(showPause);
 
