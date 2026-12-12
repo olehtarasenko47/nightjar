@@ -41,6 +41,7 @@
   SPEEDS.forEach(function (v) { speedBtns[v] = btn(g, v + 'x', '', function () { send({ cmd: 'speed', value: v }); }); });
 
   g = el('div', 'grp right', '', bar);
+  btn(g, 'REPORT', '', function () { NJ.toggleReport(); }, 'final report (key R)');
   btn(g, 'RESTART DEMO', 'warn', function () { NJ.restart('RESTARTING DEMO'); send({ cmd: 'reset' }); }, 'restart the scripted scenario from t=0');
   NJ.ctl.right = g;
 
