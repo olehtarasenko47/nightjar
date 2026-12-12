@@ -84,10 +84,12 @@ class Packet:
     sent: int
     arrive: int
     tampered: bool = False
+    encrypted: bool = True
 
     def to_dict(self):
         return {"id": self.id, "from": self.src, "to": self.dst, "type": self.type,
-                "sent": self.sent, "arrive": self.arrive, "tampered": self.tampered}
+                "sent": self.sent, "arrive": self.arrive, "tampered": self.tampered,
+                "encrypted": self.encrypted}
 
 
 @dataclass
@@ -107,6 +109,8 @@ class Node:
     seen: set = field(default_factory=set)
     trust: dict = field(default_factory=dict)      # peer -> [a, b]
     revoked: set = field(default_factory=set)
+    online: bool = True        # False: radio off, no exchange (operator command or killed HQ)
+    last_auth_seen: int = 0    # last tick I accepted a bundle from the current assessor
     ejected: bool = False      # globally known ejected (set when revocation applies at HQ)
     pending: set = field(default_factory=set)      # bundle ids in flight towards this node
     rejected: set = field(default_factory=set)     # (bundle_id, sender) pairs that failed checks

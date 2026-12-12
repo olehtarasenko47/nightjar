@@ -27,7 +27,7 @@ CLUSTER_WEIGHT_CAP = 1.0
 
 # Added beyond section 13 (needed by the spec's rules, kept here so they are tunable)
 SCENARIO_LEN = 540
-ACK_EVERY = 30
+ACK_EVERY = 10          # doubles as the authority heartbeat; narrated every ACK_NARRATE seconds
 DROP_CHECK_AFTER = 90
 TAMPER_DROP_P = 0.4
 MAX_REV = 3
@@ -42,3 +42,7 @@ INIT_B = 1.0
 QUORUM_CONF = 0.6     # minimum recomputed confidence before a node judges reports (SPEC 8.3)
 TASK_CP_OFFSET = 2  # rotation starts at CP3: CP3 is tasked at t=273 (forced CONVOY window) and CP5, CP6 after the sleeper flips
 TRUTH_WEIGHTS = (1, 4, 5)   # relative odds of CLEAR, PATROL, CONVOY at a checkpoint
+ACK_NARRATE = 30
+HQ_SILENCE = 30       # seconds without a word from the assessor before the lowest live leader takes over
+SCRIPT_DARK = (200, 320)   # scripted go dark / restore ticks
+SCRIPT_KILL_HQ = 380

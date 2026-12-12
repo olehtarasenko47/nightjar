@@ -17,15 +17,16 @@ def build(eng, metrics, mode="pair", speed=1, events=(), assessments=()):
     """metrics: {"on": {...}, "off": {...}} per section 9."""
     nodes = []
     for n in eng.nodes.values():
-        t_hq = round(_trust(eng.nodes["HQ"], n.id), 3)
+        t_hq = round(_trust(eng.nodes[eng.assessor], n.id), 3)
         t_con = round(consensus(eng, n.id), 3)
         nodes.append({
             "id": n.id, "x": round(n.x, 1), "y": round(n.y, 1), "role": n.role,
             "cluster": n.cluster, "leader": n.is_leader, "state": _state(n, t_con),
             "truth_behaviour": n.behaviour, "trust_hq": t_hq, "trust_consensus": t_con,
-            "ejected": n.ejected, "store": len(n.store),
+            "ejected": n.ejected, "store": len(n.store), "online": n.online,
         })
     return {
+        "authority": {"hq": "up" if eng.hq_up else "down", "assessor": eng.assessor},
         "v": 1, "t": eng.t, "speed": speed, "blackout": eng.blackout, "mode": mode,
         "world": {"w": C.MAP_W, "h": C.MAP_H,
                   "checkpoints": [{"id": cp, "x": x, "y": y, "truth": eng.ground.truth(cp, eng.t)}
@@ -50,7 +51,7 @@ def _trust(observer, target):
 def consensus(eng, target):
     """Mean trust in `target` over non-revoking, non-courier honest-view observers (HQ + cells)."""
     vals = [_trust(o, target) for o in eng.nodes.values()
-            if o.id != target and o.role != "courier"]
+            if o.id != target and o.role != "courier" and o.online]
     return sum(vals) / len(vals) if vals else 1.0
 
 
@@ -64,6 +65,8 @@ def assessment_rows(view, on, off):
     for tid in sorted(ids, key=lambda i: int(i[1:]))[-8:]:
         rec = view.assess.get(tid) or (on.assess.get(tid) if on else None) or off.assess.get(tid)
         row = {k: rec[k] for k in ("task_id", "checkpoint", "value", "confidence", "grade", "correct", "rev")}
+        row["evidence"] = rec["evidence"]
+        row["assessor"] = rec["assessor"]
         for key, e in (("mode_on", on), ("mode_off", off)):
             if e is not None and tid in e.assess:
                 row[key] = {"value": e.assess[tid]["value"], "correct": e.assess[tid]["correct"]}

@@ -2,11 +2,12 @@
 import random
 
 from . import config as C
-from . import crypto, intel, mesh, scenario, snapshot, trust, world
+from . import authority, crypto, intel, mesh, scenario, snapshot, trust, world
 from .models import Event, Node
 
 CELL_IDS = [f"{c}{i}" for c in "ABC" for i in range(1, 5)]
 BEHAVIOURS = ("honest", "liar", "tamperer", "sleeper")
+AUDIT_KINDS = ("processing", "assessment", "evidence", "eject", "trust", "dispute", "authority", "forged")
 STAGES = ("direction", "collection", "processing", "analysis", "dissemination", "feedback")
 
 
@@ -29,7 +30,18 @@ class Engine:
         self.inflight = []      # (Packet, Bundle) not yet delivered
         self.pkt_n = 0
         self.evidence_seen = set()
-        self.tasks = {}         # HQ's task table
+        self.hq_up = True
+        self.kill_t = None
+        self.assessor = "HQ"    # who tasks and publishes assessments right now
+        self.authorities = {"HQ"}   # everyone who has legitimately held that role
+        self.forged_rejected = 0
+        self.audit_n = 0
+        self.processed = 0
+        self.graded = set()     # (task_id, author) reports that received a grade
+        self.flagged = set()    # reports needing a human look: contradicted, tampered or forged
+        self.boxes = {}
+        self.spoof_n = 0
+        self.tasks = {}         # the assessor's task table
         self.assess = {}        # task_id -> latest published assessment record
         self.report_delays = []
         self.reports_created = 0
@@ -64,7 +76,19 @@ class Engine:
     def finished(self):
         return self.t >= self.end
 
+    def box(self, a, b):
+        """Link-layer box for the pair (a, b); cached."""
+        if (a, b) not in self.boxes:
+            self.boxes[(a, b)] = crypto.link_box(self.nodes[a].sk, self.nodes[b].pk)
+        return self.boxes[(a, b)]
+
+    def assessor_up(self):
+        n = self.nodes[self.assessor]
+        return n.online and (self.assessor != "HQ" or self.hq_up)
+
     def emit(self, kind, stage, text, node="", severity="info", why=""):
+        if kind in AUDIT_KINDS:
+            self.audit_n += 1
         self.event_seq += 1
         self.events.append(Event(self.t, kind, stage, text, node, severity, self.event_seq, why))
         del self.events[:-1000]
@@ -91,6 +115,7 @@ class Engine:
             scenario.tick(self)
             mesh.deliver(self)
             intel.tick(self)
+            authority.tick(self)
             if self.trust_on:
                 trust.tick(self)
             mesh.exchange(self)
@@ -115,6 +140,33 @@ class Engine:
             self.emit("turn", "", f"Operator turned {node}: now behaving as {behaviour}",
                       node=node, severity="warn" if behaviour != "honest" else "info")
 
+    def kill_hq(self):
+        authority.kill_hq(self)
+
+    def node_offline(self, node):
+        """Radio off: the node stops exchanging until it comes back."""
+        n = self.nodes.get(node)
+        if n is None or node == "HQ" or not n.online:
+            return False
+        n.online = False
+        self.emit("offline", "", f"{node} went offline: radio off, it stops exchanging bundles",
+                  node=node, severity="warn")
+        return True
+
+    def node_online(self, node):
+        n = self.nodes.get(node)
+        if n is None or node == "HQ" or n.online:
+            return False
+        n.online = True
+        n.last_auth_seen = self.t
+        self.emit("offline", "", f"{node} is back online: re-syncing {len(n.store)} stored bundle(s) with its "
+                  "neighbours", node=node, severity="info")
+        return True
+
+    def spoof(self, kind="ASSESSMENT"):
+        """An outsider claims to be HQ and injects a forged TASKING or ASSESSMENT at a leader."""
+        return trust.spoof(self, kind)
+
     def set_scripted(self, flag):
         if flag and not self.scripted:
             scenario.apply(self)
@@ -122,9 +174,16 @@ class Engine:
             scenario.clear(self)
 
     def links(self):
-        out = [{"a": a, "b": b, "kind": "radio", "active": True} for a, b in mesh.radio_pairs(self)]
-        for lead in mesh.LEADERS:
-            out.append({"a": "HQ", "b": lead, "kind": "backbone", "active": not self.blackout})
+        out = [{"a": a, "b": b, "kind": "radio", "active": True,
+                "tech": "sneakernet" if "K1" in (a, b) or "K2" in (a, b) else "BLE / Wi-Fi Direct"}
+               for a, b in mesh.radio_pairs(self)]
+        live = {(x, y) for x, y in mesh.backbone_pairs(self)}
+        if self.nodes["HQ"].online or self.blackout:
+            pairs = [("HQ", lead) for lead in mesh.LEADERS]
+        else:   # HQ is gone: show the leader-to-leader LoRa mesh instead
+            pairs = [("A1", "B1"), ("A1", "C1"), ("B1", "C1")]
+        for a, b in pairs:
+            out.append({"a": a, "b": b, "kind": "backbone", "active": (a, b) in live, "tech": "LoRa"})
         return out
 
     def metrics(self):
@@ -191,6 +250,18 @@ class SimPair:
     def node_ids(self):
         return list(self.on.nodes)
 
+    def kill_hq(self):
+        self.on.kill_hq(); self.off.kill_hq()
+
+    def node_offline(self, node):
+        return self.on.node_offline(node) | self.off.node_offline(node)
+
+    def node_online(self, node):
+        return self.on.node_online(node) | self.off.node_online(node)
+
+    def spoof(self, kind="ASSESSMENT"):
+        return self.on.spoof(kind) | self.off.spoof(kind)
+
     def command(self, cmd: dict) -> dict:
         name = cmd.get("cmd")
         if name == "go_dark":
@@ -204,6 +275,18 @@ class SimPair:
             if beh not in BEHAVIOURS:
                 return {"ok": False, "error": f"unknown behaviour {beh!r}"}
             self.turn(node, beh)
+        elif name == "kill_hq":
+            self.kill_hq()
+        elif name in ("offline", "online"):
+            node = cmd.get("node")
+            if node not in self.on.nodes or node == "HQ":
+                return {"ok": False, "error": f"cannot take {node!r} {name}"}
+            (self.node_offline if name == "offline" else self.node_online)(node)
+        elif name == "spoof":
+            kind = str(cmd.get("kind", "ASSESSMENT")).upper()
+            if kind not in ("TASKING", "ASSESSMENT"):
+                return {"ok": False, "error": f"cannot spoof {kind!r}"}
+            self.spoof(kind)
         elif name == "view":
             self.set_view(cmd.get("value"))
         elif name == "speed":

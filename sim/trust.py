@@ -2,9 +2,9 @@
 from . import config as C
 from . import crypto, fusion
 from .bundles import create_bundle, verify_bundle
-from .models import Bundle, label
+from .models import Bundle, bundle_id, label
 
-NARRATED = ("HQ", "A1", "B1", "C1")   # observers whose trust changes reach the log
+NARRATED = ("HQ", "A1", "B1", "C1")  # leaders and the original HQ   # observers whose trust changes reach the log
 LEADERS = ("A1", "B1", "C1")
 
 
@@ -14,8 +14,10 @@ def score(node, target):
 
 
 def hq_score(eng, author):
-    """T_eff at HQ. trust_digest peer term is cut (SPEC 7): T_eff = T_own."""
-    return score(eng.nodes["HQ"], author) if eng.trust_on else 1.0
+    """T_eff at the assessor. trust_digest peer term is cut (SPEC 7): T_eff = T_own."""
+    if not eng.trust_on or author == eng.assessor:
+        return 1.0
+    return score(eng.nodes[eng.assessor], author)
 
 
 def band(x):
@@ -24,6 +26,8 @@ def band(x):
 
 def apply(eng, observer, target, da, db, reason):
     """Update observer's [a, b] for target; log when HQ or a leader changes band or moves 0.15+."""
+    if target not in observer.trust:
+        return
     before = score(observer, target)
     pair = observer.trust[target]
     if da:
@@ -40,6 +44,8 @@ def tamper_evidence(eng, observer, culprit, bundle, hop):
     """Blame `culprit` for a failed signature or hop-hash check at `observer`."""
     apply(eng, observer, culprit, 0, C.TAMPER_PENALTY, "altered a bundle in transit")
     observer.proofs.setdefault(culprit, bundle.to_dict())
+    if bundle.type == "REPORT":
+        eng.flagged.add((bundle.body["task_id"], bundle.author))
     key = (culprit, bundle.id)
     if key in eng.evidence_seen:
         return
@@ -50,6 +56,39 @@ def tamper_evidence(eng, observer, culprit, bundle, hop):
              node=culprit, severity="alert",
              why=f"author signature failed; {culprit} is the first forwarder to declare the altered "
                  f"body hash ({where}); trust penalty {C.TAMPER_PENALTY} applied")
+
+
+def forged_evidence(eng, observer, sender, bundle, signed=False):
+    """A bundle claiming an authority role was rejected: bad signature or not an assessor."""
+    eng.forged_rejected += 1
+    eng.flagged.add(("forged", bundle.id))
+    if signed:
+        why = (f"{bundle.author} signed it correctly but is not an assessor; only HQ or a leader that "
+               f"took over may issue {bundle.type.lower()}s")
+        what = f"{observer.id} rejected a {bundle.type} from {bundle.author}: not an authorised assessor"
+    else:
+        why = (f"the signature does not match {bundle.author}'s public key and the source ({sender}) is "
+               f"not a node in the mesh; no trust score was touched")
+        what = f"{observer.id} rejected a forged {bundle.type} claiming to be {bundle.author}"
+    eng.emit("forged", "processing", what, node=observer.id, severity="alert", why=why)
+
+
+def spoof(eng, kind):
+    """Inject a forged bundle, signed with a key nobody knows, at a leader (round-robin)."""
+    victim = eng.nodes[LEADERS[eng.spoof_n % len(LEADERS)]]
+    eng.spoof_n += 1
+    sk, _ = crypto.make_keypair(eng.seed, "OUTSIDER")
+    if kind == "TASKING":
+        body = {"task_id": f"T{900 + eng.spoof_n}", "checkpoint": "CP1"}
+    else:
+        body = {"task_id": f"T{900 + eng.spoof_n}", "checkpoint": "CP1", "value": "CLEAR",
+                "confidence": 0.99, "grade": "A1", "rev": 1, "reports": []}
+    b = Bundle(bundle_id("HQ", kind, body, eng.t), kind, "HQ", eng.t, C.BUNDLE_TTL, body, "")
+    b.sig = crypto.sign(sk, b.signed_text())
+    eng.emit("spoof", "", f"An outsider injects a forged {kind} claiming to be HQ at {victim.id}",
+             node=victim.id, severity="warn")
+    from . import mesh
+    return not mesh.receive(eng, "OUTSIDER", victim, b)
 
 
 def evaluate(eng, node, ab):
@@ -72,7 +111,7 @@ def evaluate(eng, node, ab):
         eng.evidence_seen.add(("dispute", body["task_id"], body["rev"]))
         eng.emit("dispute", "feedback",
                  f"{node.id} disputes {body['task_id']} rev {body['rev']}: it computes {res['value']}, "
-                 f"HQ said {body['value']}", node=node.id, severity="warn", why=fusion.explain(res))
+                 f"{ab.author} said {body['value']}", node=node.id, severity="warn", why=fusion.explain(res))
     if res["clusters"] < 2 or res["confidence"] < C.QUORUM_CONF:
         return
     for rb in valid:

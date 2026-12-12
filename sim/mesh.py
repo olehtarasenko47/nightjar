@@ -1,4 +1,5 @@
 """Contacts, couriers, store-and-forward, hop-chain verification (SPEC 4.3 to 4.5, 8.1)."""
+import json
 import math
 from dataclasses import dataclass
 
@@ -6,9 +7,10 @@ from . import behaviours, trust, world
 from .bundles import create_bundle, verify_bundle  # noqa: F401  (re-exported)
 from . import config as C
 from . import crypto
-from .models import Hop, Packet, label
+from .models import Bundle, Hop, Packet, label
 
 LEADERS = ("A1", "B1", "C1")
+AUTHORITY_TYPES = ("TASKING", "ASSESSMENT", "ACK")   # only an assessor may author these
 
 
 @dataclass
@@ -48,6 +50,8 @@ def radio_pairs(eng):
     for i, a in enumerate(ids):
         for b in ids[i + 1:]:
             na, nb = eng.nodes[a], eng.nodes[b]
+            if not (na.online and nb.online):
+                continue
             if (na.x - nb.x) ** 2 + (na.y - nb.y) ** 2 > C.RADIO_RANGE ** 2:
                 continue
             if b in na.revoked or a in nb.revoked:
@@ -59,10 +63,21 @@ def radio_pairs(eng):
 def contacts(eng):
     """(a, b, kind) for every live link this tick."""
     out = [(a, b, "radio") for a, b in radio_pairs(eng)]
-    if not eng.blackout:
-        out += [("HQ", ld, "backbone") for ld in LEADERS
-                if ld not in eng.nodes["HQ"].revoked and "HQ" not in eng.nodes[ld].revoked]
+    for a, b in backbone_pairs(eng):
+        out.append((a, b, "backbone"))
     return out
+
+
+def backbone_pairs(eng):
+    """HQ to each leader; with HQ gone the leaders fall back to a leader-to-leader LoRa mesh."""
+    if eng.blackout:
+        return []
+    live = [x for x in LEADERS if eng.nodes[x].online]
+    if eng.nodes["HQ"].online:
+        return [("HQ", x) for x in live if x not in eng.nodes["HQ"].revoked
+                and "HQ" not in eng.nodes[x].revoked]
+    return [(a, b) for i, a in enumerate(live) for b in live[i + 1:]
+            if b not in eng.nodes[a].revoked and a not in eng.nodes[b].revoked]
 
 
 def _send(eng, src, dst, bw):
@@ -84,8 +99,9 @@ def _send(eng, src, dst, bw):
         out.hops.append(Hop(src, h, crypto.sign(s.sk, f"{bid}|{h}|{src}")))
         eng.pkt_n += 1
         pkt = Packet(f"p{eng.pkt_n}", src, dst, out.type, eng.t, eng.t + C.TRANSIT_TICKS, h != before)
+        sealed = crypto.link_seal(eng.box(src, dst), json.dumps(out.to_dict(), sort_keys=True), eng.pkt_n)
         eng.packets.append(pkt)
-        eng.inflight.append((pkt, out))
+        eng.inflight.append((pkt, sealed, eng.pkt_n))
         d.pending.add(bid)
         sent += 1
 
@@ -149,9 +165,15 @@ def deliver(eng):
     handovers = {}
     due = [f for f in eng.inflight if f[0].arrive <= eng.t]
     eng.inflight = [f for f in eng.inflight if f[0].arrive > eng.t]
-    for pkt, b in due:
+    for pkt, sealed, n in due:
         d = eng.nodes[pkt.dst]
+        plain = crypto.link_open(eng.box(pkt.dst, pkt.src), sealed, n)
+        if plain is None:
+            continue
+        b = Bundle.from_dict(json.loads(plain))
         d.pending.discard(b.id)
+        if not d.online:
+            continue                       # the radio went off while the packet was in the air
         if receive(eng, pkt.src, d, b) and (pkt.src in eng.couriers or d.id in eng.couriers):
             handovers.setdefault((pkt.src, d.id), []).append(b)
     narrate_handovers(eng, handovers)
@@ -166,12 +188,21 @@ def receive(eng, sender, d, b):
         ok, culprit, hop = verify_bundle(eng, b)
         if not ok:
             d.rejected.add((b.id, sender))
-            trust.tamper_evidence(eng, d, culprit or sender, b, hop)
+            if sender not in eng.nodes:
+                trust.forged_evidence(eng, d, sender, b)
+            else:
+                trust.tamper_evidence(eng, d, culprit or sender, b, hop)
+            return False
+        if b.type in AUTHORITY_TYPES and b.author not in eng.authorities:
+            d.rejected.add((b.id, sender))
+            trust.forged_evidence(eng, d, sender, b, signed=True)
             return False
         if sender == b.author:
             eng.nodes[sender].custody.setdefault(b.id, d.id)      # receipt: first custodian
     d.store[b.id] = b
     d.seen.add(b.id)
+    if b.author == eng.assessor:
+        d.last_auth_seen = eng.t
     narrate_arrival(eng, sender, d, b)
     eng.on_receive(d, b)
     return True
