@@ -13,7 +13,7 @@ def _state(node, trust):
     return "hostile"
 
 
-def build(eng, metrics, mode="pair", speed=1, events=()):
+def build(eng, metrics, mode="pair", speed=1, events=(), assessments=()):
     """metrics: {"on": {...}, "off": {...}} per section 9."""
     nodes = []
     for n in eng.nodes.values():
@@ -35,7 +35,7 @@ def build(eng, metrics, mode="pair", speed=1, events=()):
         "packets": [p.to_dict() for p in eng.packets[-60:]],
         "events": list(events),
         "cycle": {"stage": eng.cycle_stage, "counts": dict(eng.cycle_counts)},
-        "assessments": eng.assessments[-8:],
+        "assessments": list(assessments),
         "metrics": metrics,
     }
 
@@ -52,3 +52,20 @@ def consensus(eng, target):
     vals = [_trust(o, target) for o in eng.nodes.values()
             if o.id != target and o.role != "courier"]
     return sum(vals) / len(vals) if vals else 1.0
+
+
+def assessment_rows(view, on, off):
+    """Latest 8 assessments: top-level fields from the viewed engine, both modes' verdicts as badges."""
+    rows = []
+    ids = set()
+    for e in (on, off):
+        if e is not None:
+            ids |= set(e.assess)
+    for tid in sorted(ids, key=lambda i: int(i[1:]))[-8:]:
+        rec = view.assess.get(tid) or (on.assess.get(tid) if on else None) or off.assess.get(tid)
+        row = {k: rec[k] for k in ("task_id", "checkpoint", "value", "confidence", "grade", "correct", "rev")}
+        for key, e in (("mode_on", on), ("mode_off", off)):
+            if e is not None and tid in e.assess:
+                row[key] = {"value": e.assess[tid]["value"], "correct": e.assess[tid]["correct"]}
+        rows.append(row)
+    return rows

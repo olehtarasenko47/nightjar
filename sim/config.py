@@ -3,7 +3,7 @@
 SEED = 7
 TICK_HZ_AT_1X = 10
 RADIO_RANGE = 170
-OBS_RANGE = 220
+OBS_RANGE = 240
 BACKBONE_BW = 6
 RADIO_BW = 3
 TRANSIT_TICKS = 2
@@ -12,16 +12,16 @@ COURIER_SPEED = 20
 COURIER_PAUSE = 5
 TASK_EVERY = 45
 ANALYSIS_MAX_WAIT = 120
-OBS_ACCURACY = 0.9
+OBS_ACCURACY = 0.99
 A_CAP = 8
-LIE_PENALTY = 6
+LIE_PENALTY = 4
 TAMPER_PENALTY = 8
 DROP_PENALTY = 2
 DECAY = 0.99          # applied every 10 s
 DECAY_EVERY = 10
 EJECT_T = 0.35
 COSIGN_T = 0.45
-MIN_EVIDENCE = 6
+MIN_EVIDENCE = 9
 AUTHOR_SHARE_CAP = 0.4
 CLUSTER_WEIGHT_CAP = 1.0
 
@@ -35,3 +35,10 @@ STATE_OK = 0.6
 STATE_DOUBT = 0.35
 MAP_W = 1000
 MAP_H = 700
+TASK_FIRST = 3        # first tasking at this tick, then every TASK_EVERY
+REVISE_GAP = 10       # minimum seconds between assessment revisions
+INIT_A = 2.0          # starting trust prior [a, b] = [2, 1], so strangers start "ok" (SPEC says [1, 1])
+INIT_B = 1.0
+QUORUM_CONF = 0.6     # minimum recomputed confidence before a node judges reports (SPEC 8.3)
+TASK_CP_OFFSET = 2  # rotation starts at CP3: CP3 is tasked at t=273 (forced CONVOY window) and CP5, CP6 after the sleeper flips
+TRUTH_WEIGHTS = (1, 4, 5)   # relative odds of CLEAR, PATROL, CONVOY at a checkpoint

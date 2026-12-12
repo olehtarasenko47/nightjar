@@ -1,19 +1,25 @@
 """Engine (one run) and SimPair (trust ON and OFF in lockstep)."""
+import random
+
 from . import config as C
-from . import crypto, mesh, snapshot, world
+from . import crypto, intel, mesh, scenario, snapshot, trust, world
 from .models import Event, Node
 
 CELL_IDS = [f"{c}{i}" for c in "ABC" for i in range(1, 5)]
+STAGES = ("direction", "collection", "processing", "analysis", "dissemination", "feedback")
 
 
 class Engine:
-    def __init__(self, seed=C.SEED, trust_on=True):
+    def __init__(self, seed=C.SEED, trust_on=True, scripted=False, end=C.SCENARIO_LEN):
         self.seed = seed
         self.trust_on = trust_on
+        self.end = end
         self.t = 0
         self.blackout = False
+        self.dark_until = 0          # drop checks are suspended until this tick
+        self.scripted = False
         self.ground = world.Ground(seed)
-        self.nodes = self._build_nodes()
+        self.rng_mesh = random.Random(f"{seed}:mesh")
         self.events = []        # activity log, newest last (capped)
         self.event_seq = 0
         self.delivered_seq = 0  # highest seq already drained by GLUE
@@ -22,10 +28,17 @@ class Engine:
         self.inflight = []      # (Packet, Bundle) not yet delivered
         self.pkt_n = 0
         self.evidence_seen = set()
-        self.assessments = []
-        self.cycle_counts = {k: 0 for k in ("direction", "collection", "processing",
-                                            "analysis", "dissemination", "feedback")}
+        self.tasks = {}         # HQ's task table
+        self.assess = {}        # task_id -> latest published assessment record
+        self.report_delays = []
+        self.reports_created = 0
+        self.ejected = {}       # node -> tick the first revocation quorum formed
+        self.cycle_counts = {k: 0 for k in STAGES}
         self.cycle_stage = "direction"
+        self.cell_pos = world.cell_positions()
+        self.nodes = self._build_nodes()
+        if scripted:
+            scenario.apply(self)
 
     def _build_nodes(self):
         nodes = {}
@@ -43,13 +56,19 @@ class Engine:
         add("K1", "courier", "", False, start["K1"])
         add("K2", "courier", "", False, start["K2"])
         for n in nodes.values():
-            n.trust = {m: [1.0, 1.0] for m in nodes if m != n.id}
+            n.trust = {m: [C.INIT_A, C.INIT_B] for m in nodes if m != n.id}
         return nodes
+
+    @property
+    def finished(self):
+        return self.t >= self.end
 
     def emit(self, kind, stage, text, node="", severity="info", why=""):
         self.event_seq += 1
         self.events.append(Event(self.t, kind, stage, text, node, severity, self.event_seq, why))
         del self.events[:-1000]
+        if stage in self.cycle_counts:
+            self.cycle_stage = stage
 
     def drain_events(self, limit=60):
         """Undelivered events (oldest first, at most `limit`) as dicts; marks them delivered."""
@@ -59,13 +78,20 @@ class Engine:
         return [e.to_dict() for e in out]
 
     def on_receive(self, node, bundle):
-        """Hook for the intel cycle (M2): a node just accepted a bundle."""
+        intel.on_receive(self, node, bundle)
 
     def step(self, n=1):
+        """Advance up to n ticks; the run stops cleanly at `end`."""
         for _ in range(n):
+            if self.finished:
+                break
             self.t += 1
             mesh.move_couriers(self)
+            scenario.tick(self)
             mesh.deliver(self)
+            intel.tick(self)
+            if self.trust_on:
+                trust.tick(self)
             mesh.exchange(self)
             mesh.expire(self)
 
@@ -77,46 +103,62 @@ class Engine:
     def restore(self):
         if self.blackout:
             self.blackout = False
+            self.dark_until = self.t + C.DROP_CHECK_AFTER + C.ACK_EVERY
             self.emit("blackout", "", "Backbone restored", severity="info")
 
     def turn(self, node, behaviour):
-        if node in self.nodes and node != "HQ":
-            self.nodes[node].behaviour = behaviour
+        """Operator command: the node behaves as `behaviour` from now (a sleeper flips now)."""
+        if node in self.nodes and node != "HQ" and behaviour in ("honest", "liar", "tamperer", "sleeper"):
+            n = self.nodes[node]
+            n.behaviour, n.active_from = behaviour, self.t
             self.emit("turn", "", f"Operator turned {node}: now behaving as {behaviour}",
                       node=node, severity="warn" if behaviour != "honest" else "info")
 
+    def set_scripted(self, flag):
+        if flag and not self.scripted:
+            scenario.apply(self)
+        elif not flag and self.scripted:
+            scenario.clear(self)
+
     def links(self):
-        out = []
-        for a, b in mesh.radio_pairs(self):
-            out.append({"a": a, "b": b, "kind": "radio", "active": True})
+        out = [{"a": a, "b": b, "kind": "radio", "active": True} for a, b in mesh.radio_pairs(self)]
         for lead in mesh.LEADERS:
             out.append({"a": "HQ", "b": lead, "kind": "backbone", "active": not self.blackout})
         return out
 
     def metrics(self):
-        return {"accuracy_rolling": 0.0, "accuracy_total": 0.0, "delivery_ratio": 0.0,
-                "median_delay_s": 0, "ejected": [], "time_to_eject": {}}
+        return intel.metrics(self)
 
     def snapshot(self, speed=1, drain=True):
         events = self.drain_events() if drain else []
-        return snapshot.build(self, {"on": self.metrics(), "off": self.metrics()},
-                              mode="single", speed=speed, events=events)
+        rows = snapshot.assessment_rows(self, self, None) if self.trust_on else snapshot.assessment_rows(self, None, self)
+        return snapshot.build(self, {"on": self.metrics(), "off": self.metrics()}, mode="single",
+                              speed=speed, events=events, assessments=rows)
 
 
 class SimPair:
     """Trust ON and OFF engines from the same seed, stepped in lockstep."""
 
-    def __init__(self, seed=C.SEED):
+    def __init__(self, seed=C.SEED, autoplay=False, end=C.SCENARIO_LEN):
         self.seed = seed
+        self.end = end
         self.speed = 1
         self.view_mode = "on"
-        self.autoplay = False
-        self.on = Engine(seed, True)
-        self.off = Engine(seed, False)
+        self.autoplay = autoplay
+        self.on = Engine(seed, True, autoplay, end)
+        self.off = Engine(seed, False, autoplay, end)
 
     @property
     def t(self):
         return self.on.t
+
+    @property
+    def finished(self):
+        return self.on.finished
+
+    def step(self, n=1):
+        self.on.step(n)
+        self.off.step(n)
 
     # Method names used by GLUE's adapter
     def go_dark(self):
@@ -137,18 +179,16 @@ class SimPair:
 
     def set_autoplay(self, flag):
         self.autoplay = bool(flag)
+        self.on.set_scripted(self.autoplay)
+        self.off.set_scripted(self.autoplay)
 
     def reset(self, seed=None):
-        speed, view, auto = self.speed, self.view_mode, self.autoplay
-        self.__init__(int(seed) if seed is not None else self.seed)
-        self.speed, self.view_mode, self.autoplay = speed, view, auto
+        speed, view, auto, end = self.speed, self.view_mode, self.autoplay, self.end
+        self.__init__(int(seed) if seed is not None else self.seed, auto, end)
+        self.speed, self.view_mode = speed, view
 
     def node_ids(self):
         return list(self.on.nodes)
-
-    def step(self, n=1):
-        self.on.step(n)
-        self.off.step(n)
 
     def command(self, cmd: dict) -> dict:
         name = cmd.get("cmd")
@@ -178,5 +218,6 @@ class SimPair:
         """Section 9 snapshot. With drain=True `events` carries the undelivered events (max 60)."""
         eng = self.on if self.view_mode == "on" else self.off
         events = self.drain_events() if drain else []
-        return snapshot.build(eng, {"on": self.on.metrics(), "off": self.off.metrics()},
-                              mode="pair", speed=self.speed, events=events)
+        return snapshot.build(eng, {"on": self.on.metrics(), "off": self.off.metrics()}, mode="pair",
+                              speed=self.speed, events=events,
+                              assessments=snapshot.assessment_rows(eng, self.on, self.off))

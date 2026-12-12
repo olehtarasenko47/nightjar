@@ -112,3 +112,10 @@ class Node:
     rejected: set = field(default_factory=set)     # (bundle_id, sender) pairs that failed checks
     dropped: set = field(default_factory=set)      # bundle ids a tamperer chose not to forward
     custody: dict = field(default_factory=dict)    # my bundle id -> first custodian (receipts)
+    reported: set = field(default_factory=set)     # task ids I already filed a report for
+    judged: set = field(default_factory=set)       # (task_id, author) already judged by me
+    acked: set = field(default_factory=set)        # report ids seen in an ACK
+    miss: dict = field(default_factory=dict)       # custodian -> unacked reports of mine
+    checked: set = field(default_factory=set)      # my report ids already drop-checked
+    proofs: dict = field(default_factory=dict)     # culprit -> tampered bundle dict I rejected
+    revo_sigs: dict = field(default_factory=dict)  # target -> {leader: sig} seen so far
