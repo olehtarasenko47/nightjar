@@ -52,3 +52,7 @@ def cmd(body: dict = Body(...)):
         return runner.command(body)
     except CmdError as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+
+# Mounted last so /ws, /cmd and the explicit routes win; serves index.html's relative links.
+app.mount("/", StaticFiles(directory=WEB, html=True), name="root")
