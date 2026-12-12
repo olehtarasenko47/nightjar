@@ -6,7 +6,7 @@
   var DASH = [12, 9], NODASH = [], RING = [4, 5], DOTS = [2, 6], FORGE = '#ff4dd2';
   NJ.COL = COL;
   function halo(c, t, x, y) {
-    c.lineJoin = 'round'; c.lineWidth = 4; c.strokeStyle = '#05080d'; c.strokeText(t, x, y); c.fillText(t, x, y);
+    c.lineJoin = 'round'; c.lineWidth = 4 * NJ.view.ui; c.strokeStyle = '#05080d'; c.strokeText(t, x, y); c.fillText(t, x, y);
   }
 
   NJ.nodeColor = function (n) {
@@ -155,42 +155,67 @@
     c.restore();
   }
 
+  /* label placement: try below, above, right, left; avoid other labels and other nodes. No allocation. */
+  var LR = new Float32Array(256), nLR = 0, PX = 0, PY = 0, PS = 0;
+  var ROWS = ['', '', '', '', ''], ROWC = ['', '', '', '', ''], ROWA = new Float32Array(5), ROWB = [false, false, false, false, false];
+  var ORD_BELOW = [0, 1, 2, 3], ORD_RIGHT = [2, 3, 0, 1];
+  function rectHit(x0, y0, x1, y1, self) {
+    var i, n, rr, nx, ny, u = NJ.view.ui;
+    for (i = 0; i < nLR; i += 4) if (x0 < LR[i + 2] && x1 > LR[i] && y0 < LR[i + 3] && y1 > LR[i + 1]) return true;
+    for (i = 0; i < NJ.dn.length; i++) {
+      n = NJ.dn[i]; if (n === self) continue;
+      nx = NJ.MX + n.x; ny = NJ.MY + n.y; rr = (n.r + 9) * u;
+      if (x0 < nx + rr && x1 > nx - rr && y0 < ny + rr && y1 > ny - rr) return true;
+    }
+    return false;
+  }
+  function place(cx, cy, rad, w, h, ord, self) {
+    var k, g = 3 * NJ.view.ui, x0, y0, side;
+    for (k = 0; k < 4; k++) {
+      side = ord[k];
+      if (side === 0) { x0 = cx - w / 2; y0 = cy + rad + g; } else if (side === 1) { x0 = cx - w / 2; y0 = cy - rad - g - h; }
+      else if (side === 2) { x0 = cx + rad + g; y0 = cy - h / 2; } else { x0 = cx - rad - g - w; y0 = cy - h / 2; }
+      if (!rectHit(x0, y0, x0 + w, y0 + h, self) || k === 3) break;
+    }
+    PX = x0; PY = y0; PS = side;
+    if (nLR < 252) { LR[nLR++] = x0; LR[nLR++] = y0; LR[nLR++] = x0 + w; LR[nLR++] = y0 + h; }
+  }
+  function drawRows(c, nr, fs, w, h) {
+    var u = NJ.view.ui, rh = h / nr, i, row, tx, ax;
+    c.textBaseline = 'middle';
+    ax = PS === 2 ? 'left' : PS === 3 ? 'right' : 'center'; tx = PS === 2 ? PX : PS === 3 ? PX + w : PX + w / 2;
+    c.textAlign = ax;
+    for (i = 0; i < nr; i++) {
+      row = PS === 1 ? nr - 1 - i : i;   // above: main row sits nearest the node
+      c.font = (ROWB[i] ? 'bold ' : '') + (i === 0 ? fs : 11) * u + 'px ' + FONT; c.fillStyle = ROWC[i]; c.globalAlpha = ROWA[i];
+      halo(c, ROWS[i], tx, PY + row * rh + rh / 2);
+    }
+  }
+  function row(i, text, col, bold, al) { ROWS[i] = text; ROWC[i] = col; ROWB[i] = bold; ROWA[i] = al; }
+
   function drawLabels(c, d) {
-    var i, n;
-    c.textAlign = 'center'; c.textBaseline = 'top';
+    var i, n, nr, fs, u = NJ.view.ui, w, h, k, len;
+    nLR = 0;
     for (i = 0; i < NJ.dn.length; i++) {
       n = NJ.dn[i];
       if (!(NJ.god || n.role === 'hq' || n.role === 'courier' || n.leader || n.state !== 'ok' || n.off || n.assessor || NJ.nowMs - (n.rejAt || -1e9) < 1800 || n.id === NJ.sel || n.id === NJ.hover)) continue;
-      c.save(); c.translate(NJ.MX + n.x, NJ.MY + n.y); c.scale(NJ.view.ui, NJ.view.ui);
-      c.globalAlpha = n.state === 'ejected' ? 0.55 : n.role === 'hq' ? d : Math.max(d, 0.85);
-      c.font = (n.role === 'hq' ? 'bold 17px ' : n.leader ? 'bold 14px ' : '13px ') + FONT;
-      c.fillStyle = TXT;
-      if (n.role === 'courier') {
-        c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = COL.courier; c.font = 'bold 13px ' + FONT;
-        halo(c, n.id, n.r + 20, 0); c.textAlign = 'center'; c.textBaseline = 'top';
-      } else halo(c, n.id, 0, n.r + 12);
-      if (NJ.god && n.truth && n.truth !== 'honest') {
-        c.font = 'bold 11px ' + FONT; c.fillStyle = COL.hostile;
-        halo(c, n.truth.toUpperCase(), 0, n.r + (n.state === 'ejected' ? 42 : 28));
-      }
-      if (n.hqDown || n.assessor || (n.off && n.state !== 'ejected')) {
-        c.font = 'bold 11px ' + FONT; c.fillStyle = n.assessor ? '#ffd166' : n.hqDown ? COL.hostile : COL.ejected; c.globalAlpha = 1;
-        halo(c, n.hqDown ? 'HQ DOWN' : n.assessor ? 'ASSESSOR' : 'OFFLINE', 0, n.r + 28);
-      }
-      if (NJ.nowMs - (n.rejAt || -1e9) < 1800) {
-        c.font = 'bold 11px ' + FONT; c.fillStyle = FORGE; c.globalAlpha = 1; halo(c, 'FORGED, REJECTED', 0, -(n.r + 26));
-      }
-      if (n.state === 'ejected') {
-        c.font = 'bold 11px ' + FONT; c.fillStyle = COL.hostile; c.globalAlpha = 0.9;
-        halo(c, n.tte != null ? 'EJECTED T+' + n.tte + 's' : 'EJECTED', 0, n.r + 28);
-      }
-      c.restore();
+      fs = n.role === 'hq' ? 17 : n.leader ? 14 : 13;
+      row(0, n.id, n.role === 'courier' ? COL.courier : TXT, n.role === 'hq' || n.leader || n.role === 'courier', n.state === 'ejected' ? 0.55 : n.role === 'hq' ? d : Math.max(d, 0.85));
+      nr = 1;
+      if (n.hqDown || n.assessor || (n.off && n.state !== 'ejected')) row(nr++, n.hqDown ? 'HQ DOWN' : n.assessor ? 'ASSESSOR' : 'OFFLINE', n.assessor ? '#ffd166' : n.hqDown ? COL.hostile : COL.ejected, true, 1);
+      if (n.state === 'ejected') row(nr++, n.tte != null ? 'EJECTED T+' + n.tte + 's' : 'EJECTED', COL.hostile, true, 0.9);
+      if (NJ.nowMs - (n.rejAt || -1e9) < 1800) row(nr++, 'FORGED, REJECTED', FORGE, true, 1);
+      if (NJ.god && n.truth && n.truth !== 'honest') row(nr++, n.truth.toUpperCase(), COL.hostile, true, 1);
+      len = 0; for (k = 0; k < nr; k++) if (ROWS[k].length * (k ? 0.62 * 11 : 0.62 * fs) > len) len = ROWS[k].length * (k ? 0.62 * 11 : 0.62 * fs);
+      w = len * u + 4 * u; h = (fs * 1.2 + (nr - 1) * 13.5) * u;
+      place(NJ.MX + n.x, NJ.MY + n.y, (n.r + 7) * u, w, h, n.role === 'courier' ? ORD_RIGHT : ORD_BELOW, n);
+      drawRows(c, nr, fs, w, h);
     }
     c.globalAlpha = 1;
   }
 
   function drawCheckpoints(c, now, d) {
-    var i, p, x, y, s = 10, age;
+    var i, p, x, y, s = 10, age, nr, w, h;
     c.textAlign = 'center'; c.textBaseline = 'top'; c.font = '12px ' + FONT; c.lineWidth = 1.6;
     for (i = 0; i < NJ.cps.length; i++) {
       p = NJ.cps[i];
@@ -204,10 +229,12 @@
         c.strokeStyle = '#ffd166'; c.globalAlpha = (1 - age) * 0.9; c.lineWidth = 2.5;
         c.beginPath(); c.arc(x, y, 14 + age * 46, 0, TAU); c.stroke(); c.globalAlpha = d * 0.8;
       }
-      c.fillStyle = TXT; c.textAlign = 'left'; c.textBaseline = 'middle'; halo(c, p.id, x + s + 5, y);
-      if (NJ.god) { c.fillStyle = COL.doubt; halo(c, p.truth || '', x + s + 5, y + 14); }
-      c.textAlign = 'center'; c.textBaseline = 'top';
       c.restore();
+      row(0, p.id, TXT, false, d * 0.85); nr = 1;
+      if (NJ.god && p.truth) row(nr++, p.truth, COL.doubt, false, d * 0.9);
+      w = (p.id.length * 0.62 * 12 + 4) * NJ.view.ui; h = (12 * 1.2 + (nr - 1) * 13.5) * NJ.view.ui;
+      place(NJ.MX + p.x, NJ.MY + p.y, 10 * NJ.view.ui, w, h, ORD_RIGHT, null);
+      drawRows(c, nr, 12, w, h);
     }
     c.globalAlpha = 1;
   }
