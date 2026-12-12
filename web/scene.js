@@ -56,7 +56,7 @@
   }
 
   function drawPackets(c, now, d) {
-    var i, j, k, p, f, e0, e1, ax, ay, bx, by, dx, dy, col, al, ang, fl;
+    var i, j, k, p, f, e0, e1, ax, ay, bx, by, dx, dy, col, al, ang, fl, u = NJ.view.ui;
     c.lineCap = 'round';
     for (i = 0; i < NJ.packets.length; i++) {
       p = NJ.packets[i]; f = (NJ.simT - p.sent) / Math.max(0.5, p.arrive - p.sent);
@@ -67,13 +67,13 @@
       c.strokeStyle = col; c.fillStyle = col; c.shadowColor = col; c.shadowBlur = 12;
       for (j = 0; j < 4; j++) {
         e0 = ease(f - 0.3 + j * 0.075); e1 = ease(f - 0.3 + (j + 1) * 0.075);
-        c.globalAlpha = al * (0.18 + 0.2 * j); c.lineWidth = 2 + j * 1.3;
+        c.globalAlpha = al * (0.18 + 0.2 * j); c.lineWidth = (2 + j * 1.3) * u;
         c.beginPath(); c.moveTo(ax + dx * e0, ay + dy * e0); c.lineTo(ax + dx * e1, ay + dy * e1); c.stroke();
       }
       e1 = ease(f); bx = ax + dx * e1; by = ay + dy * e1;
-      c.globalAlpha = al; c.beginPath(); c.arc(bx, by, p.type === 'REVOCATION' ? 6 : 4.4, 0, TAU); c.fill();
+      c.globalAlpha = al; c.beginPath(); c.arc(bx, by, (p.type === 'REVOCATION' ? 6 : 4.4) * u, 0, TAU); c.fill();
       c.shadowBlur = 0; c.fillStyle = '#fff'; c.globalAlpha = al * 0.9;
-      c.beginPath(); c.arc(bx, by, 2, 0, TAU); c.fill();
+      c.beginPath(); c.arc(bx, by, 2 * u, 0, TAU); c.fill();
       if (p.tampered) {
         c.strokeStyle = '#ffb020'; c.lineWidth = 1.4; fl = Math.floor(now / 70);
         for (k = 0; k < 3; k++) {
@@ -88,6 +88,7 @@
 
   function drawNode(c, n, now, d) {
     var x = NJ.MX + n.x, y = NJ.MY + n.y, r = n.r, col = n.col, age, ej = n.state === 'ejected';
+    c.save(); c.translate(x, y); c.scale(NJ.view.ui, NJ.view.ui); x = 0; y = 0;
     c.globalAlpha = n.role === 'hq' ? d : Math.max(d, 0.85);
     age = (now - n.pulse) / 1400;
     if (age >= 0 && age < 1) {
@@ -114,6 +115,7 @@
       c.strokeStyle = COL.hostile; c.lineWidth = 1.6; c.setLineDash(RING);
       c.beginPath(); c.arc(x, y, r + 13, 0, TAU); c.stroke(); c.setLineDash(NODASH);
     }
+    c.restore();
   }
 
   function drawLabels(c, d) {
@@ -121,17 +123,19 @@
     c.textAlign = 'center'; c.textBaseline = 'top';
     for (i = 0; i < NJ.dn.length; i++) {
       n = NJ.dn[i];
+      c.save(); c.translate(NJ.MX + n.x, NJ.MY + n.y); c.scale(NJ.view.ui, NJ.view.ui);
       c.globalAlpha = n.state === 'ejected' ? 0.55 : n.role === 'hq' ? d : Math.max(d, 0.85);
       c.font = (n.role === 'hq' ? 'bold 17px ' : n.leader ? 'bold 14px ' : '13px ') + FONT;
       c.fillStyle = TXT;
       if (n.role === 'courier') {
         c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = COL.courier; c.font = 'bold 13px ' + FONT;
-        c.fillText(n.id + ' [' + n.store + ']', NJ.MX + n.x + n.r + 20, NJ.MY + n.y); c.textAlign = 'center'; c.textBaseline = 'top';
-      } else c.fillText(n.id, NJ.MX + n.x, NJ.MY + n.y + n.r + 12);
+        c.fillText(n.id + ' [' + n.store + ']', n.r + 20, 0); c.textAlign = 'center'; c.textBaseline = 'top';
+      } else c.fillText(n.id, 0, n.r + 12);
       if (NJ.god && n.truth && n.truth !== 'honest') {
         c.font = 'bold 11px ' + FONT; c.fillStyle = COL.hostile;
-        c.fillText(n.truth.toUpperCase(), NJ.MX + n.x, NJ.MY + n.y + n.r + 28);
+        c.fillText(n.truth.toUpperCase(), 0, n.r + 28);
       }
+      c.restore();
     }
     c.globalAlpha = 1;
   }
@@ -140,22 +144,26 @@
     var i, p, x, y, s = 10;
     c.textAlign = 'center'; c.textBaseline = 'top'; c.font = '12px ' + FONT; c.lineWidth = 1.6;
     for (i = 0; i < NJ.cps.length; i++) {
-      p = NJ.cps[i]; x = NJ.MX + p.x; y = NJ.MY + p.y;
+      p = NJ.cps[i];
+      c.save(); c.translate(NJ.MX + p.x, NJ.MY + p.y); c.scale(NJ.view.ui, NJ.view.ui); x = 0; y = 0;
       c.globalAlpha = d * (0.75 + 0.15 * Math.sin(now / 700 + i));
       c.strokeStyle = TXT; c.fillStyle = 'rgba(207,232,255,0.1)';
       c.beginPath(); c.moveTo(x, y - s); c.lineTo(x + s, y); c.lineTo(x, y + s); c.lineTo(x - s, y); c.closePath();
       c.fill(); c.stroke();
       c.fillStyle = TXT; c.fillText(p.id, x, y + s + 3);
       if (NJ.god) { c.fillStyle = COL.doubt; c.fillText(p.truth || '', x, y + s + 17); }
+      c.restore();
     }
     c.globalAlpha = 1;
   }
 
   NJ.draw = function (c, now) {
     var d = 1 - 0.65 * NJ.bo, i;
-    c.setTransform(NJ.k, 0, 0, NJ.k, 0, 0);
-    c.clearRect(0, 0, 1920, 1080);
-    c.globalAlpha = d; c.drawImage(NJ.back, 0, 0, 1920, 1080); c.globalAlpha = 1;
+    var v = NJ.view;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, c.canvas.width, c.canvas.height);
+    c.globalAlpha = d; c.drawImage(NJ.back, 0, 0); c.globalAlpha = 1;
+    c.setTransform(v.dpr * v.K, 0, 0, v.dpr * v.K, v.dpr * v.OX, v.dpr * v.OY);
     drawLinks(c, now, d);
     drawTrails(c, d);
     drawPackets(c, now, d);
@@ -164,7 +172,7 @@
     if (NJ.sel && NJ.byId[NJ.sel]) {
       var sn = NJ.byId[NJ.sel];
       c.strokeStyle = '#ffd166'; c.lineWidth = 1.6; c.setLineDash(RING); c.lineDashOffset = now / 50;
-      c.beginPath(); c.arc(NJ.MX + sn.x, NJ.MY + sn.y, sn.r + 20, 0, TAU); c.stroke(); c.setLineDash(NODASH);
+      c.beginPath(); c.arc(NJ.MX + sn.x, NJ.MY + sn.y, (sn.r + 20) * v.ui, 0, TAU); c.stroke(); c.setLineDash(NODASH);
     }
     drawCheckpoints(c, now, d);
   };

@@ -7,16 +7,26 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="stage">
-  <canvas id="map"></canvas>
-  <div id="brand"><b>NIGHTJAR</b><span>RESISTANCE MESH · MANCHESTER</span></div>
-  <div id="clock"><span id="tnow">T+0</span><span id="feed">MOCK FEED</span></div>
-  <div id="nosignal">NO SIGNAL</div>
-  <section id="log">
-    <div id="logbar"><b>ACTIVITY LOG</b><span id="chips"></span><span id="nodef"></span><span id="logstat"></span></div>
-    <div id="logbody"></div>
-  </section>
-  <div id="tele"></div>
+<div id="app">
+  <div id="main">
+    <header id="head">
+      <div id="brand"><b>NIGHTJAR</b><span>RESISTANCE MESH · MANCHESTER</span></div>
+      <div id="clock"><span id="tnow">T+0</span><span id="feed">MOCK FEED</span></div>
+    </header>
+    <div id="mapwrap">
+      <canvas id="map"></canvas>
+      <div id="nosignal">NO SIGNAL</div>
+    </div>
+  </div>
+  <aside id="side">
+    <div id="logbar">
+      <div class="row1"><b>ACTIVITY LOG</b><span id="logstat"></span><button id="hide" title="collapse (L)">&#9656;</button></div>
+      <div id="chips"></div>
+      <div id="nodef"></div>
+    </div>
+    <div id="logwrap"><div id="logbody"></div><button id="jump">&#9660; jump to latest</button></div>
+  </aside>
+  <button id="reopen" title="expand log (L)">&#9666; LOG</button>
 </div>
 <div id="scan"></div>
 <div id="vig"></div>

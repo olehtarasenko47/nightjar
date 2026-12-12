@@ -1,5 +1,5 @@
 /* Offscreen backdrop: city blocks, rail, canal, river Irwell, grid. Drawn once per resize. */
-window.NJ = { MX: 370, MY: 90, MW: 1000, MH: 700, back: null };
+window.NJ = { MX: 0, MY: 0, MW: 1000, MH: 700, back: null, view: { w: 1, h: 1, K: 1, OX: 0, OY: 0, dpr: 1, ui: 1 } };
 (function () {
   'use strict';
   var RIVER = [[-380, 380], [-120, 300], [120, 335], [300, 310], [385, 380], [330, 470], [250, 560], [262, 700], [220, 820], [270, 930]];
@@ -20,13 +20,14 @@ window.NJ = { MX: 370, MY: 90, MW: 1000, MH: 700, back: null };
   }
   function rng(seed) { return function () { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }; }
 
-  NJ.buildBackdrop = function (k) {
-    var cv = document.createElement('canvas'), c, i, x, y, r = rng(7);
-    cv.width = Math.round(1920 * k); cv.height = Math.round(1080 * k);
-    c = cv.getContext('2d'); c.scale(k, k);
-    c.fillStyle = '#05080d'; c.fillRect(0, 0, 1920, 1080);
+  NJ.buildBackdrop = function () {
+    var v = NJ.view, cv = document.createElement('canvas'), c, i, x, y, r = rng(7);
+    cv.width = Math.round(v.w * v.dpr); cv.height = Math.round(v.h * v.dpr);
+    c = cv.getContext('2d');
+    c.fillStyle = '#05080d'; c.fillRect(0, 0, cv.width, cv.height);
+    c.setTransform(v.dpr * v.K, 0, 0, v.dpr * v.K, v.dpr * v.OX, v.dpr * v.OY);
     c.strokeStyle = '#10202e'; c.lineWidth = 1.2;
-    for (x = NJ.MX - 420; x < 1920; x += 46) for (y = NJ.MY - 120; y < 1080; y += 40) {
+    for (x = -900; x < 1900; x += 46) for (y = -700; y < 1400; y += 40) {
       if (r() < 0.42) continue;
       var w = 18 + r() * 18, hh = 16 + r() * 16, a = (r() - 0.5) * 0.3;
       c.save(); c.translate(x + r() * 8, y + r() * 8); c.rotate(a); c.strokeRect(0, 0, w, hh); c.restore();
@@ -49,6 +50,11 @@ window.NJ = { MX: 370, MY: 90, MW: 1000, MH: 700, back: null };
     c.beginPath();
     for (x = 0; x <= NJ.MW; x += 50) { c.moveTo(NJ.MX + x, NJ.MY); c.lineTo(NJ.MX + x, NJ.MY + NJ.MH); }
     for (y = 0; y <= NJ.MH; y += 50) { c.moveTo(NJ.MX, NJ.MY + y); c.lineTo(NJ.MX + NJ.MW, NJ.MY + y); }
+    c.stroke();
+    c.strokeStyle = 'rgba(76,201,255,0.22)'; c.lineWidth = 1.5; c.beginPath();
+    [[0, 0, 1, 1], [1000, 0, -1, 1], [0, 700, 1, -1], [1000, 700, -1, -1]].forEach(function (q) {
+      c.moveTo(q[0] + q[2] * 22, q[1]); c.lineTo(q[0], q[1]); c.lineTo(q[0], q[1] + q[3] * 22);
+    });
     c.stroke();
     c.textAlign = 'center'; c.fillStyle = 'rgba(207,232,255,0.07)';
     LABELS.forEach(function (l) {

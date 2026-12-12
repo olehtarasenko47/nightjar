@@ -2,23 +2,29 @@
 (function () {
   'use strict';
   var q = new URLSearchParams(location.search), live = q.get('live') === '1';
-  var cv = document.getElementById('map'), ctx = cv.getContext('2d'), stage = document.getElementById('stage');
+  var cv = document.getElementById('map'), ctx = cv.getContext('2d'), wrap = document.getElementById('mapwrap');
   var tnow = document.getElementById('tnow'), feed = document.getElementById('feed');
   var last = 0, lastSec = -1, blackoutOn = false, nosig = document.getElementById('nosignal');
   Object.assign(NJ, { dn: [], byId: {}, links: [], packets: [], cps: [], snap: null, simT: 0, bo: 0, bbAlpha: 1,
-    god: false, paused: false, k: 1, seen: {}, onEvent: [], onSnap: [], onReset: [], sel: null });
+    god: false, paused: false, seen: {}, onEvent: [], onSnap: [], onReset: [], sel: null });
 
   function resize() {
-    var s = Math.min(innerWidth / 1920, innerHeight / 1080), dpr = window.devicePixelRatio || 1;
-    stage.style.transform = 'translate(' + (innerWidth - 1920 * s) / 2 + 'px,' + (innerHeight - 1080 * s) / 2 + 'px) scale(' + s + ')';
-    NJ.k = s * dpr;
-    cv.width = Math.round(1920 * NJ.k); cv.height = Math.round(1080 * NJ.k);
-    NJ.buildBackdrop(NJ.k);
+    var v = NJ.view, dpr = window.devicePixelRatio || 1, w = wrap.clientWidth, h = wrap.clientHeight, pad = 28;
+    if (w < 10 || h < 10) return;
+    v.w = w; v.h = h; v.dpr = dpr;
+    v.K = Math.max(0.1, Math.min((w - pad * 2) / NJ.MW, (h - pad * 2) / NJ.MH));
+    v.OX = (w - NJ.MW * v.K) / 2; v.OY = (h - NJ.MH * v.K) / 2;
+    v.ui = Math.max(1, 0.95 / v.K);
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    NJ.buildBackdrop();
   }
+  var rzPending = false;
+  function queueResize() { if (!rzPending) { rzPending = true; requestAnimationFrame(function () { rzPending = false; resize(); }); } }
 
   function ingest(s) {
     var i, n, e, a, b, key, evs;
     if (NJ.paused) return;
+    var first = !NJ.snap;
     if (!NJ.snap) NJ.bo = s.blackout ? 1 : 0;
     else if (s.t < NJ.snap.t - 3) { NJ.seen = {}; for (a = 0; a < NJ.onReset.length; a++) NJ.onReset[a](); }
     NJ.snap = s;
@@ -57,6 +63,7 @@
       for (a = 0; a < NJ.onEvent.length; a++) NJ.onEvent[a](e);
     }
     for (a = 0; a < NJ.onSnap.length; a++) NJ.onSnap[a](s);
+    if (first) { tnow.textContent = 'T+' + Math.floor(s.t); NJ.draw(ctx, performance.now()); }
   }
 
   function frame(ms) {
@@ -92,17 +99,18 @@
   }
 
   cv.addEventListener('click', function (ev) {
-    var r = cv.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * 1920, y = (ev.clientY - r.top) / r.height * 1080, i, n, best = null, bd = 1e9, dd;
+    var r = cv.getBoundingClientRect(), v = NJ.view, x = ev.clientX - r.left, y = ev.clientY - r.top, i, n, best = null, bd = 1e9, dd;
     for (i = 0; i < NJ.dn.length; i++) {
-      n = NJ.dn[i]; dd = Math.hypot(NJ.MX + n.x - x, NJ.MY + n.y - y);
-      if (dd < n.r + 16 && dd < bd) { bd = dd; best = n.id; }
+      n = NJ.dn[i]; dd = Math.hypot(v.OX + n.x * v.K - x, v.OY + n.y * v.K - y);
+      if (dd < (n.r + 8) * v.ui * v.K + 10 && dd < bd) { bd = dd; best = n.id; }
     }
     NJ.setNode(best === NJ.sel ? null : best);
   });
   NJ.setNode = function (id) { NJ.sel = id; for (var i = 0; i < NJ.onSel.length; i++) NJ.onSel[i](id); };
   NJ.onSel = [];
   window.addEventListener('error', function (e) { feed.textContent = 'ERR ' + e.message + ' @' + e.lineno; });
-  window.addEventListener('resize', resize);
+  window.addEventListener('resize', queueResize);
+  if (window.ResizeObserver) new ResizeObserver(queueResize).observe(wrap);
   resize();
   window.addEventListener('load', function () {
     if (live) connect();
