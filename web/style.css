@@ -184,3 +184,8 @@ u.yes { color:var(--ok); } u.no { color:var(--bad); }
   letter-spacing:.25em; font-size:clamp(13px,1.5vw,20px); opacity:0; transition:opacity .35s; pointer-events:none; z-index:4; box-shadow:0 0 24px rgba(76,201,255,0.35); white-space:nowrap; }
 #notice.on { opacity:1; }
 .btn.unk { border-style:dashed; color:var(--dim); }
+
+/* Amendment 2: cut from the screen (code stays) */
+#left, #ribbon, #chips, #nodef, #trustTabBtn, #tab-trustTab { display:none !important; }
+.grp.right { margin-left:auto; }
+#controls { padding:5px 14px; } 

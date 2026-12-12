@@ -147,7 +147,7 @@
       c.fillStyle = TXT;
       if (n.role === 'courier') {
         c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = COL.courier; c.font = 'bold 13px ' + FONT;
-        halo(c, n.id + ' [' + n.store + ']', n.r + 20, 0); c.textAlign = 'center'; c.textBaseline = 'top';
+        halo(c, n.id, n.r + 20, 0); c.textAlign = 'center'; c.textBaseline = 'top';
       } else halo(c, n.id, 0, n.r + 12);
       if (NJ.god && n.truth && n.truth !== 'honest') {
         c.font = 'bold 11px ' + FONT; c.fillStyle = COL.hostile;

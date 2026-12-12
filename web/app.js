@@ -164,8 +164,7 @@
     }
     return best;
   }
-  cv.addEventListener('click', function (ev) { var b = pick(ev); NJ.setNode(b === NJ.sel ? null : b); });
-  cv.addEventListener('mousemove', function (ev) { NJ.hover = pick(ev); cv.style.cursor = NJ.hover ? 'pointer' : 'default'; });
+    cv.addEventListener('mousemove', function (ev) { NJ.hover = pick(ev); cv.style.cursor = NJ.hover ? 'pointer' : 'default'; });
   cv.addEventListener('mouseleave', function () { NJ.hover = null; });
   NJ.onSel = [];
   NJ.setNode = function (id) { NJ.sel = id; for (var i = 0; i < NJ.onSel.length; i++) NJ.onSel[i](id); };
