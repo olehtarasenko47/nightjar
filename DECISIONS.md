@@ -5,3 +5,4 @@
 - Layout: activity log is a full-height right side window; map fits fully in the rest of the viewport; bottom teletype dropped (Oleh)
 - BACKLOG (Oleh, later, WEB-only, no sim/schema change): simplify the UI to be less overwhelming via progressive disclosure; all background work and data stay intact. Schedule in the M4 window after freeze.
 - BACKLOG (Oleh, dropped for now): autoplay toggle behaves oddly in the browser (server side verified OK, likely stale tab); explicit SCENARIO/MANUAL buttons and a build-stamp in /health and UI are optional later. Workaround: restart ./run.sh from nightjar/ and hard reload (Ctrl+Shift+R), or POST /cmd autoplay.
+- M2 and M3 tagged at 85c126d: all gates pass (124 tests, smoke story ON 1.0 vs OFF 0.58, 3 ejected); Oleh confirmed UI fine except AUTOPLAY button (see backlog)
