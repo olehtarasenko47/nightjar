@@ -27,6 +27,8 @@ class Runner:
         self.replay = None        # list of snapshot dicts while replaying
         self.replay_name = None
         self.replay_pos = 0.0
+        self._result = {}
+        self.last = None          # most recent live snapshot (for /health)
         self.clients = {}         # websocket -> last event seq delivered
         self.log = []             # events with seq, oldest first
         self.seq = 0
@@ -58,6 +60,7 @@ class Runner:
         snap = adapter.snapshot(self.engine)
         snap["t"] = round(snap["t"] + self.acc, 2)
         snap["speed"] = self.speed
+        self.last = snap
         return snap
 
     def _ingest(self, events, dedup=False):
@@ -97,7 +100,8 @@ class Runner:
         t = self.replay[int(self.replay_pos)].get("t", 0) if replaying else self.engine.t
         return {"ok": True, "t": t, "speed": self.speed,
                 "mode": "replay" if replaying else "live",
-                "autoplay": bool(self.engine.autoplay)}
+                "autoplay": bool(self.engine.autoplay),
+                "hq": adapter.hq_status(self.engine, self.last)}
 
     async def loop(self):
         loop = asyncio.get_running_loop()
@@ -128,8 +132,9 @@ class Runner:
         fn = getattr(self, f"_cmd_{cmd}", None) if isinstance(cmd, str) else None
         if fn is None:
             raise CmdError(f"unknown cmd: {cmd!r}")
+        self._result = {}
         fn(body)
-        return {"ok": True, "cmd": cmd}
+        return {"ok": True, "cmd": cmd, **self._result}
 
     def _cmd_go_dark(self, b):
         self.engine.go_dark()
@@ -144,6 +149,23 @@ class Runner:
         if not isinstance(node, str) or node not in self.engine.node_ids():
             raise CmdError(f"unknown node: {node!r}")
         self.engine.turn(node, beh)
+
+    def _cmd_kill_hq(self, b):
+        self._result = {"stub": not adapter.kill_hq(self.engine)}
+
+    def _cmd_spoof(self, b):
+        node = b.get("node")
+        if node is not None and node not in self.engine.node_ids():
+            raise CmdError(f"unknown node: {node!r}")
+        self._result = {"stub": not adapter.spoof(self.engine, node)}
+
+    def _cmd_offline(self, b):
+        node, value = b.get("node"), b.get("value")
+        if not isinstance(node, str) or node not in self.engine.node_ids():
+            raise CmdError(f"unknown node: {node!r}")
+        if not isinstance(value, bool):
+            raise CmdError("offline value must be true or false")
+        self._result = {"stub": not adapter.offline(self.engine, node, value)}
 
     def _cmd_speed(self, b):
         v = b.get("value")
