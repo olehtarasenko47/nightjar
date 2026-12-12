@@ -287,3 +287,13 @@ u.yes { color:var(--ok); } u.no { color:var(--bad); }
   #report section { background:#fff; border-color:#999; break-inside:avoid; } #report h1, #report h2, .rhead b, .card h3, .kvi b, .kv b { color:#000; text-shadow:none; } .rhead p, .kvi, .card, .lim, .tlleg, .cost b, .tasks summary { color:#222; }
   .tasks details:not([open]) { display:none; } .tlax, .tlbo { fill:#444; } .tlnum { fill:#fff; } .rtag { color:#6a5200; border-color:#a88; }
 }
+
+/* threats and defences */
+#tab-threats { overflow-y:auto; padding:10px; scrollbar-width:thin; scrollbar-color:#28485c transparent; }
+.throw { display:flex; gap:10px; border:1px solid #28485c; border-left:3px solid #28485c; background:rgba(207,232,255,0.03); padding:9px 11px; margin-bottom:8px; opacity:.72; transition:opacity .4s; }
+.throw.l1 { border-left-color:var(--doubt); opacity:1; background:rgba(255,176,32,0.06); } .throw.l2 { border-left-color:var(--ok); opacity:1; background:rgba(57,255,136,0.07); }
+.throw.flash { animation:cardin 1.4s ease-out; }
+.thmark { flex:none; width:22px; text-align:center; font-size:18px; color:var(--dim); } .l1 .thmark { color:var(--doubt); } .l2 .thmark { color:var(--ok); text-shadow:0 0 10px var(--ok); }
+.thname { font-size:13px; letter-spacing:1.5px; color:var(--text); font-weight:bold; text-transform:uppercase; display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.thst { font-size:10px; font-weight:normal; letter-spacing:.5px; color:var(--dim); text-transform:none; } .l1 .thst { color:var(--doubt); } .l2 .thst { color:var(--ok); }
+.thatk { font-size:11.5px; color:#9fb4c7; margin:4px 0 3px; line-height:15px; } .thdef { font-size:11.5px; color:var(--dim); line-height:15px; } .thdef b { color:#b9cde0; }
