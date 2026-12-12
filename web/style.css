@@ -217,3 +217,16 @@ u.yes { color:var(--ok); } u.no { color:var(--bad); }
 #stagetag:not(.on) { display:none; }
 .row2 { display:flex; gap:6px; margin-top:7px; } .row2 .chip { font-size:10px; padding:2px 7px; } #dlbtn { border-color:#1f6b3f; color:var(--ok); } #dlbtn:hover { background:rgba(57,255,136,0.12); }
 #modebtn { margin-left:0; }
+
+/* evidence drawer */
+.acard { cursor:pointer; }
+.acard:hover { border-color:#4a7a96; }
+.eopen { margin-top:6px; font-size:10px; letter-spacing:1.5px; color:var(--cour); }
+.edrawer { margin-top:8px; border-top:1px dashed #28485c; padding-top:7px; cursor:default; }
+.esum { font-size:11px; color:var(--dim); line-height:15px; margin-bottom:6px; } .esum b { color:var(--gold); }
+.erow { display:grid; grid-template-columns:30px 58px 1fr 34px; gap:6px; align-items:center; font-size:12px; padding:2px 0; }
+.erow.ehead { font-size:9px; letter-spacing:1.5px; color:var(--dim); border-bottom:1px solid #1d3a4d; padding-bottom:3px; margin-bottom:2px; }
+.erow .ea { color:var(--cour); font-weight:bold; } .erow .ev { color:var(--text); font-size:11px; } .erow .eg { color:var(--gold); text-align:right; }
+.ew { position:relative; height:14px; background:rgba(207,232,255,0.07); } .ew i { position:absolute; left:0; top:0; bottom:0; background:var(--ok); opacity:.7; } .ew b { position:relative; font-size:10px; padding-left:4px; line-height:14px; }
+.erow.down .ew i { background:var(--bad); } .erow.down .ea, .erow.down .ev { color:#ff8da0; }
+.enote { font-size:10px; line-height:13px; color:var(--dim); margin:0 0 4px 36px; } .enote.down { color:#ff9aab; }

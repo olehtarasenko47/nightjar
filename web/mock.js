@@ -186,7 +186,7 @@
     return out.map(function (o) {
       var share = Math.min(0.4, o.w / tot), L = o.T >= 0.85 ? 'A' : o.T >= 0.7 ? 'B' : o.T >= 0.5 ? 'C' : o.T >= 0.35 ? 'D' : o.T >= 0.2 ? 'E' : 'F';
       var note = !on ? 'counted equally (trust OFF)' : o.v !== verdict ? 'contradicted by the quorum: down-weighted, trust ' + o.T.toFixed(2)
-        : o.T < 0.35 ? 'low trust: down-weighted' : share >= 0.4 ? 'share capped at 40% of total weight' : 'corroborated by ' + (cnt[o.v] - 1) + ' other source(s)';
+        : o.T < 0.35 ? 'trust only ' + o.T.toFixed(2) + ', being ejected' : share >= 0.4 ? 'share capped at 40% of total weight' : 'corroborated by ' + (cnt[o.v] - 1) + ' other source(s)';
       return { author: o.a, value: o.v, weight: Math.round(share * 100) / 100, grade: L + (o.v !== verdict ? 5 : cnt[o.v] >= 3 ? 1 : cnt[o.v] === 2 ? 2 : 3), note: note };
     });
   }
