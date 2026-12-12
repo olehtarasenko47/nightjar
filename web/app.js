@@ -82,7 +82,8 @@
     var dt = Math.min(0.1, (ms - last) / 1000), i, n, f, s = NJ.snap;
     last = ms;
     if (s) {
-      if (!NJ.paused) { NJ.simT += dt * NJ.rate; if (NJ.simT > s.t + Math.max(1, NJ.rate * 0.1)) NJ.simT = s.t + Math.max(1, NJ.rate * 0.1); }
+      if (NJ.rate === 0) NJ.simT = s.t;
+      else { NJ.simT += dt * NJ.rate; if (NJ.simT > s.t + Math.max(1, NJ.rate * 0.1)) NJ.simT = s.t + Math.max(1, NJ.rate * 0.1); }
       f = 1 - Math.exp(-dt * 14);
       NJ.bo += Math.max(-1, Math.min(1, ((s.blackout ? 1 : 0) - NJ.bo) * 1e3)) * dt / 1.5;
       NJ.bo = Math.max(0, Math.min(1, NJ.bo));

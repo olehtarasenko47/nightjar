@@ -41,7 +41,13 @@
   function setView(v) { view = v; for (var k in viewBtns) viewBtns[k].classList.toggle('on', k === v); send({ cmd: 'view', value: v }); }
   function setSpeed(v) { send({ cmd: 'speed', value: v }); }
   function setAuto(v) { autoplay = v; autoBtn.classList.toggle('on', v); send({ cmd: 'autoplay', value: v }); }
-  function togglePause() { NJ.paused = !NJ.paused; send({ cmd: 'pause', value: NJ.paused }); showPause(); }
+  var userPauseAt = -1e9, END = 540;
+  function togglePause() { NJ.paused = !NJ.paused; userPauseAt = performance.now(); send({ cmd: 'pause', value: NJ.paused }); showPause(); }
+  /* the snapshot has no pause flag: a clock that stops advancing (before the end) means paused */
+  NJ.onFrame.push(function (ms) {
+    var stalled = NJ.rate === 0 && NJ.snap && NJ.snap.t < END - 0.5;
+    if (ms - userPauseAt > 900 && NJ.paused !== !!stalled) { NJ.paused = !!stalled; showPause(); }
+  });
   function toggleGod() { NJ.god = !NJ.god; godBtn.classList.toggle('on', NJ.god); }
   function fullscreen() {
     if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(function () {});
