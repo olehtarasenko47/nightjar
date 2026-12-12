@@ -8,3 +8,4 @@
 - M2 and M3 tagged at 85c126d: all gates pass (124 tests, smoke story ON 1.0 vs OFF 0.58, 3 ejected); Oleh confirmed UI fine except AUTOPLAY button (see backlog)
 - Amendment 2 (SPEC section 20): optional HQ with failover, judging scoreboard, heavy UI simplification, optional schema keys; courier routing stretch only; deadlines are set by Oleh only (orchestrator-invented 15:45/16:00/16:30 removed). Oleh said go; schema keys treated as approved, veto possible.
 - CC1 = NCSC problem-book challenge = From Manchester with Love (Oleh). Lead challenge changed from Intelligence Evolved; IE and Going Dark are supporting fits. Scoreboard tags must map to its six criteria.
+- Live view trimmed to hero numbers, map, audit trail, controls; secondary stats move into an expanded final report (SPEC section 20 addendum). WEB-only, no schema change.
