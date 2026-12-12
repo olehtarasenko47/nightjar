@@ -1,12 +1,12 @@
 /* Feed (mock or live /ws), snapshot ingest, interpolation, render loop. */
 (function () {
   'use strict';
-  var q = new URLSearchParams(location.search), live = q.get('live') === '1', lastMsg = 0, lostEl = document.getElementById('linklost'), tries = 0;
+  var q = new URLSearchParams(location.search), live = q.get('live') === '1', lastMsg = 0, lastIn = 0, lostEl = document.getElementById('linklost'), tries = 0;
   var cv = document.getElementById('map'), ctx = cv.getContext('2d'), wrap = document.getElementById('mapwrap');
   var tnow = document.getElementById('tnow'), feed = document.getElementById('feed');
   var last = 0, lastSec = -1, blackoutOn = false, nosig = document.getElementById('nosignal');
   Object.assign(NJ, { dn: [], byId: {}, links: [], packets: [], cps: [], snap: null, simT: 0, bo: 0, bbAlpha: 1,
-    god: false, paused: false, seen: {}, onEvent: [], onSnap: [], onReset: [], onFrame: [], onEject: [], sel: null, cpPulse: {} });
+    god: false, paused: false, rate: 1, seen: {}, onEvent: [], onSnap: [], onReset: [], onFrame: [], onEject: [], sel: null, cpPulse: {} });
 
   function resize() {
     var v = NJ.view, dpr = window.devicePixelRatio || 1, w = wrap.clientWidth, h = wrap.clientHeight, pad = 28;
@@ -23,7 +23,14 @@
 
   function ingest(s) {
     var i, n, e, a, b, key, evs;
-    var first = !NJ.snap;
+    var first = !NJ.snap, nowMs = performance.now(), wd;
+    if (NJ.snap) {
+      wd = (nowMs - lastIn) / 1000;
+      if (s.t > NJ.snap.t && wd > 0.005) NJ.rate += ((s.t - NJ.snap.t) / wd - NJ.rate) * 0.15;
+      else if (s.t === NJ.snap.t && wd > 0.4) NJ.rate = 0;
+      else if (s.t < NJ.snap.t - 3) NJ.rate = s.speed || 1;
+    } else NJ.rate = s.speed || 1;
+    if (!NJ.snap || s.t !== NJ.snap.t || wd > 0.4) lastIn = nowMs;
     if (!NJ.snap) NJ.bo = s.blackout ? 1 : 0;
     else if (s.t < NJ.snap.t - 3) { NJ.seen = {}; for (a = 0; a < NJ.onReset.length; a++) NJ.onReset[a](); }
     NJ.snap = s;
@@ -75,7 +82,7 @@
     var dt = Math.min(0.1, (ms - last) / 1000), i, n, f, s = NJ.snap;
     last = ms;
     if (s) {
-      if (!NJ.paused) { NJ.simT += dt * (s.speed || 1); if (NJ.simT > s.t + 1) NJ.simT = s.t + 1; }
+      if (!NJ.paused) { NJ.simT += dt * NJ.rate; if (NJ.simT > s.t + Math.max(1, NJ.rate * 0.1)) NJ.simT = s.t + Math.max(1, NJ.rate * 0.1); }
       f = 1 - Math.exp(-dt * 14);
       NJ.bo += Math.max(-1, Math.min(1, ((s.blackout ? 1 : 0) - NJ.bo) * 1e3)) * dt / 1.5;
       NJ.bo = Math.max(0, Math.min(1, NJ.bo));
