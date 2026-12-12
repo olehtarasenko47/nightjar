@@ -1,0 +1,37 @@
+"""All tunable constants (SPEC section 13). Tune here before touching logic."""
+
+SEED = 7
+TICK_HZ_AT_1X = 10
+RADIO_RANGE = 170
+OBS_RANGE = 220
+BACKBONE_BW = 6
+RADIO_BW = 3
+TRANSIT_TICKS = 2
+BUNDLE_TTL = 240
+COURIER_SPEED = 20
+COURIER_PAUSE = 5
+TASK_EVERY = 45
+ANALYSIS_MAX_WAIT = 120
+OBS_ACCURACY = 0.9
+A_CAP = 8
+LIE_PENALTY = 6
+TAMPER_PENALTY = 8
+DROP_PENALTY = 2
+DECAY = 0.99          # applied every 10 s
+DECAY_EVERY = 10
+EJECT_T = 0.35
+COSIGN_T = 0.45
+MIN_EVIDENCE = 6
+AUTHOR_SHARE_CAP = 0.4
+CLUSTER_WEIGHT_CAP = 1.0
+
+# Added beyond section 13 (needed by the spec's rules, kept here so they are tunable)
+SCENARIO_LEN = 540
+ACK_EVERY = 30
+DROP_CHECK_AFTER = 90
+TAMPER_DROP_P = 0.4
+MAX_REV = 3
+STATE_OK = 0.6
+STATE_DOUBT = 0.35
+MAP_W = 1000
+MAP_H = 700
