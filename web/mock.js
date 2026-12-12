@@ -22,7 +22,7 @@
 
   function reset() {
     S = { t: 0, speed: 3, paused: false, view: 'on', autoplay: true, manual: null, extra: [],
-      script: JSON.parse(JSON.stringify(DEF)) };
+      script: JSON.parse(JSON.stringify(DEF)), sent: {} };
   }
   reset();
 
@@ -118,8 +118,10 @@
 
   var EV = (function () {
     var ev = [];
-    function E(t, stage, text, node, sev, kind, auto) {
-      ev.push({ t: t, kind: kind || 'info', stage: stage, text: text, node: node || '', severity: sev || 'info', auto: !!auto });
+    function E(t, stage, text, node, sev, kind, auto, why) {
+      var e = { t: t, kind: kind || 'info', stage: stage, text: text, node: node || '', severity: sev || 'info', auto: !!auto };
+      if (why) e.why = why;
+      ev.push(e);
     }
     for (var k = 1; k <= 12; k++) {
       var t0 = 5 + 45 * (k - 1), cp = TASK_CP[k - 1], rs = REPORTERS[cp];
@@ -128,15 +130,18 @@
         E(t0 + 8 + j * 5, 'collection', r + ' filed REPORT r_' + hex(k * 31 + j) + ' on CP' + cp, r);
       });
       E(t0 + 34, 'processing', 'HQ verified ' + rs.length + ' signatures, graded reports for T' + k, 'HQ');
-      E(t0 + 40, 'analysis', 'HQ published ASSESSMENT T' + k + ' on CP' + cp + ' grade ' + GRADES[k - 1], 'HQ', 'ok');
+      E(t0 + 40, 'analysis', 'HQ published ASSESSMENT T' + k + ' on CP' + cp + ' grade ' + GRADES[k - 1], 'HQ', 'ok', 'info', false,
+        rs.length + ' reports from ' + Math.min(3, rs.length) + ' clusters; weights = trust^2, cluster cap 1.0, no report above 40% of total');
       E(t0 + 42, 'dissemination', 'ASSESSMENT T' + k + ' flooded to 14 nodes', 'HQ');
       E(t0 + 46, 'feedback', 'Nodes re-verified T' + k + ' and updated trust tables', '');
     }
-    E(112, 'processing', 'A3 altered report r_2f in transit (hash mismatch at hop 2)', 'A3', 'alert', 'evidence', true);
+    E(112, 'processing', 'A3 altered report r_2f in transit (hash mismatch at hop 2)', 'A3', 'alert', 'evidence', true,
+      'Author signature fails; A3 is the first hop whose body hash differs from the signed one, so A3 is blamed, not the author');
     E(126, 'feedback', 'A1 trust in A3 fell to 0.52 (tamper x2)', 'A3', 'warn', 'evidence', true);
     E(138, 'feedback', 'A3 dropped 2 reports: no ACK, A1 blames custodian A3', 'A3', 'warn', 'evidence', true);
     E(150, 'feedback', 'REVOCATION A3 co-signed by A1, B1: A3 EJECTED, T+50 s', 'A3', 'alert', 'revocation', true);
-    E(163, 'analysis', 'B2 report r_c7 on CP4 contradicted by 3 independent sources', 'B2', 'alert', 'evidence', true);
+    E(163, 'analysis', 'B2 report r_c7 on CP4 contradicted by 3 independent sources', 'B2', 'alert', 'evidence', true,
+      'B2 said CLEAR, 3 trusted sources from 2 clusters said CONVOY: lie penalty +6 on B2');
     E(175, 'feedback', 'B1 trust in B2 below 0.35: proposing REVOCATION', 'B2', 'warn', 'evidence', true);
     E(188, 'feedback', 'REVOCATION B2 co-signed by B1, A1: B2 EJECTED, T+38 s', 'B2', 'alert', 'revocation', true);
     E(200, 'dissemination', 'BLACKOUT: backbone down, clusters isolated, couriers carry bundles', 'HQ', 'alert', 'blackout', true);
@@ -146,7 +151,19 @@
     E(350, 'analysis', 'C3 report r_9d on CP6 contradicted by quorum', 'C3', 'alert', 'evidence', true);
     E(372, 'feedback', 'C1 trust in C3 fell to 0.41 (was 0.90)', 'C3', 'warn', 'evidence', true);
     E(405, 'feedback', 'REVOCATION C3 co-signed by C1, A1: C3 EJECTED, T+75 s', 'C3', 'alert', 'revocation', true);
-    return ev.sort(function (a, b) { return a.t - b.t; });
+    var KIND = ['collection', 'dissemination', 'processing', 'feedback'], cells = IDS.filter(function (x) { return x !== 'HQ' && x.charAt(0) !== 'K'; });
+    for (var f = 3, j = 0; f < END; f += 1 + h(j * 7 + 1), j++) {
+      var a = cells[Math.floor(h(j * 3 + 2) * cells.length)], b = cells[Math.floor(h(j * 5 + 4) * cells.length)], q = Math.floor(h(j + 11) * 4), rid = 'r_' + hex(j);
+      var tt = Math.floor(f), cpn = 1 + Math.floor(h(j + 17) * 6);
+      if (q === 0) E(tt, 'collection', a + ' created REPORT ' + rid + ' on CP' + cpn + ': ' + BASE_TRUTH[cpn - 1], a);
+      else if (q === 1) E(tt, 'dissemination', (h(j) < 0.5 ? 'K1' : 'K2') + ' handed 2 bundles to ' + a + ' at pickup', a);
+      else if (q === 2) E(tt, 'processing', 'HQ received ' + rid + ' from ' + a + ' first time: signature OK, hops verified', 'HQ');
+      else E(tt, 'feedback', b + ' raised trust in ' + a + ' to 0.' + (80 + Math.floor(h(j) * 15)), b, 'info', 'info', false,
+        'report ' + rid + ' corroborated by 2 independent trusted sources: a +1');
+    }
+    ev.sort(function (a, b) { return a.t - b.t; });
+    ev.forEach(function (e, i) { e.seq = i + 1; });
+    return ev;
   })();
 
   function assessments(t) {
@@ -189,7 +206,7 @@
     });
     ['A1', 'B1', 'C1'].forEach(function (l) { links.push({ a: 'HQ', b: l, kind: 'backbone', active: !dark }); });
     var evs = EV.filter(function (e) { return e.t <= t && (!e.auto || (S.autoplay && on)); })
-      .concat(S.extra.filter(function (e) { return e.t <= t; }));
+      .concat(S.extra.filter(function (e) { return e.t <= t; })).sort(function (a, b) { return a.t - b.t || a.seq - b.seq; });
     var counts = { direction: 0, collection: 0, processing: 0, analysis: 0, dissemination: 0, feedback: 0 };
     evs.forEach(function (e) { if (counts[e.stage] !== undefined) counts[e.stage]++; });
     var aOn = acc(all, 'mode_on'), aOff = acc(all, 'mode_off'), ej = [], tte = {};
@@ -199,7 +216,7 @@
     var dl = dark ? 0.22 : 0;
     return { v: 1, t: Math.round(t * 100) / 100, speed: S.speed, blackout: dark, mode: 'pair',
       world: { w: 1000, h: 700, checkpoints: CPS.map(function (c, i) { return { id: c.id, x: c.x, y: c.y, truth: truth(i, t) }; }) },
-      nodes: nodes, links: links, packets: packetsAt(t), events: evs.slice(-12),
+      nodes: nodes, links: links, packets: packetsAt(t), events: evs,
       cycle: { stage: evs.length ? evs[evs.length - 1].stage : 'direction', counts: counts },
       assessments: all.slice(-8),
       metrics: {
@@ -210,7 +227,7 @@
   }
 
   function note(text, node, sev, kind, stage) {
-    S.extra.push({ t: S.t, kind: kind || 'info', stage: stage || 'dissemination', text: text, node: node || '', severity: sev || 'info' });
+    S.extra.push({ seq: 100000 + S.extra.length, t: S.t, kind: kind || 'info', stage: stage || 'dissemination', text: text, node: node || '', severity: sev || 'info' });
   }
   function cmd(c) {
     if (c.cmd === 'go_dark') { S.manual = true; note('BLACKOUT: backbone down, clusters isolated', 'HQ', 'alert', 'blackout'); }
@@ -226,15 +243,22 @@
     }
   }
 
+  function deliver(s) {
+    var out = [];
+    for (var i = 0; i < s.events.length && out.length < 60; i++)
+      if (!S.sent[s.events[i].seq]) { S.sent[s.events[i].seq] = 1; out.push(s.events[i]); }
+    s.events = out; return s;
+  }
+
   window.NJMock = {
     cmd: cmd, snapshot: snapshot, end: END,
-    seek: function (t) { S.t = t; },
+    seek: function (t) { S.t = t; EV.forEach(function (e) { if (e.t < t - 40) S.sent[e.seq] = 1; }); },
     pause: function (p) { S.paused = p; },
     start: function (cb) {
-      cb(snapshot(S.t));
+      cb(deliver(snapshot(S.t)));
       return setInterval(function () {
         if (!S.paused) S.t = Math.min(END, S.t + 0.05 * S.speed);
-        cb(snapshot(S.t));
+        cb(deliver(snapshot(S.t)));
       }, 50);
     }
   };

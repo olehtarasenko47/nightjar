@@ -161,6 +161,11 @@
     drawPackets(c, now, d);
     for (i = 0; i < NJ.dn.length; i++) drawNode(c, NJ.dn[i], now, d);
     drawLabels(c, d);
+    if (NJ.sel && NJ.byId[NJ.sel]) {
+      var sn = NJ.byId[NJ.sel];
+      c.strokeStyle = '#ffd166'; c.lineWidth = 1.6; c.setLineDash(RING); c.lineDashOffset = now / 50;
+      c.beginPath(); c.arc(NJ.MX + sn.x, NJ.MY + sn.y, sn.r + 20, 0, TAU); c.stroke(); c.setLineDash(NODASH);
+    }
     drawCheckpoints(c, now, d);
   };
 })();
