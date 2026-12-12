@@ -48,7 +48,7 @@
     var stalled = NJ.rate === 0 && NJ.snap && NJ.snap.t < END - 0.5;
     if (ms - userPauseAt > 900 && NJ.paused !== !!stalled) { NJ.paused = !!stalled; showPause(); }
   });
-  function toggleGod() { NJ.god = !NJ.god; godBtn.classList.toggle('on', NJ.god); }
+  function toggleGod() { NJ.god = !NJ.god; godBtn.classList.toggle('on', NJ.god); for (var i = 0; i < NJ.onGod.length; i++) NJ.onGod[i](NJ.god); }
   function fullscreen() {
     if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(function () {});
   }

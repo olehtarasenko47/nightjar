@@ -166,3 +166,7 @@ u.yes { color:var(--ok); } u.no { color:var(--bad); }
 #endcard table { margin:6px auto 14px; border-collapse:collapse; font-size:12px; } #endcard td { padding:3px 12px; text-align:left; color:var(--text); }
 #endcard td.k { color:#ff6b83; letter-spacing:1px; } #endcard td.d { color:var(--dim); }
 #endcard button { font:inherit; font-size:13px; letter-spacing:3px; color:#05080d; background:var(--gold); border:0; padding:8px 20px; cursor:pointer; }
+
+#modebtn { margin-left:8px; white-space:nowrap; }
+#side.simple .ln:not(.alert):not(.ok) .why { display:none; }
+.row1 { flex-wrap:nowrap; } .row1 b { letter-spacing:2px; white-space:nowrap; } #modebtn { font-size:10px; padding:1px 5px; }
