@@ -4,7 +4,7 @@
   var q = new URLSearchParams(location.search), live = q.get('live') === '1';
   var cv = document.getElementById('map'), ctx = cv.getContext('2d'), stage = document.getElementById('stage');
   var tnow = document.getElementById('tnow'), feed = document.getElementById('feed');
-  var last = 0, lastSec = -1;
+  var last = 0, lastSec = -1, blackoutOn = false, nosig = document.getElementById('nosignal');
   Object.assign(NJ, { dn: [], byId: {}, links: [], packets: [], cps: [], snap: null, simT: 0, bo: 0, bbAlpha: 1,
     god: false, paused: false, k: 1, seen: {}, onEvent: [], onSnap: [] });
 
@@ -19,13 +19,15 @@
   function ingest(s) {
     var i, n, e, a, b, key;
     if (NJ.paused) return;
+    if (!NJ.snap) NJ.bo = s.blackout ? 1 : 0;
     NJ.snap = s;
     if (Math.abs(NJ.simT - s.t) > 3 || s.t < NJ.simT - 1.5) NJ.simT = s.t;
     else if (NJ.simT < s.t) NJ.simT += (s.t - NJ.simT) * 0.4;
     for (i = 0; i < s.nodes.length; i++) {
       e = s.nodes[i]; n = NJ.byId[e.id];
       if (!n) {
-        n = NJ.byId[e.id] = { id: e.id, x: e.x, y: e.y, gv: e.trust_consensus != null ? e.trust_consensus : 1, pulse: -1e9, pcol: '#fff', phase: Math.random() * 6 };
+        n = NJ.byId[e.id] = { id: e.id, x: e.x, y: e.y, gv: e.trust_consensus != null ? e.trust_consensus : 1, pulse: -1e9, pcol: '#fff', phase: Math.random() * 6,
+          tr: e.role === 'courier' ? new Float32Array(48).fill(-999) : null, trI: 0, trT: 0 };
         NJ.dn.push(n);
       }
       n.tx = e.x; n.ty = e.y; n.role = e.role || 'cell'; n.leader = !!e.leader; n.state = e.state || 'ok';
@@ -61,8 +63,13 @@
     if (s) {
       if (!NJ.paused) { NJ.simT += dt * (s.speed || 1); if (NJ.simT > s.t + 1) NJ.simT = s.t + 1; }
       f = 1 - Math.exp(-dt * 14);
+      NJ.bo += Math.max(-1, Math.min(1, ((s.blackout ? 1 : 0) - NJ.bo) * 1e3)) * dt / 1.5;
+      NJ.bo = Math.max(0, Math.min(1, NJ.bo));
+      NJ.bbAlpha = NJ.bo <= 0 ? 1 : NJ.bo >= 1 ? 0.3 : (Math.sin(ms / 53) + Math.sin(ms / 131) > -0.4 ? 1 : 0.08);
+      if (blackoutOn !== !!s.blackout) { blackoutOn = !!s.blackout; nosig.classList.toggle('on', blackoutOn); }
       for (i = 0; i < NJ.dn.length; i++) {
         n = NJ.dn[i]; n.x += (n.tx - n.x) * f; n.y += (n.ty - n.y) * f; n.gv += (n.tc - n.gv) * Math.min(1, dt * 4);
+        if (n.tr && ms - n.trT > 140) { n.trT = ms; n.trI = (n.trI + 1) % 24; n.tr[n.trI * 2] = n.x; n.tr[n.trI * 2 + 1] = n.y; }
       }
       if (Math.floor(s.t) !== lastSec) { lastSec = Math.floor(s.t); tnow.textContent = 'T+' + lastSec; }
       NJ.draw(ctx, ms);
