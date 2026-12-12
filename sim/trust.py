@@ -112,21 +112,47 @@ def evaluate(eng, node, ab):
         eng.emit("dispute", "feedback",
                  f"{node.id} disputes {body['task_id']} rev {body['rev']}: it computes {res['value']}, "
                  f"{ab.author} said {body['value']}", node=node.id, severity="warn", why=fusion.explain(res))
+    judge(eng, node, body["task_id"], body["checkpoint"], valid, res)
+
+
+def judge(eng, node, task_id, checkpoint, reports, res):
+    """Score each report against a quorum verdict (2+ clusters, enough confidence), once per node."""
     if res["clusters"] < 2 or res["confidence"] < C.QUORUM_CONF:
         return
-    for rb in valid:
-        key = (body["task_id"], rb.author)
+    for rb in reports:
+        key = (task_id, rb.author)
         if key in node.judged or rb.author == node.id:
             continue
         node.judged.add(key)
         if rb.body["value"] != res["value"]:
             apply(eng, node, rb.author, 0, C.LIE_PENALTY,
-                  f"{body['checkpoint']} report said {rb.body['value']}, quorum verdict {res['value']}")
+                  f"{checkpoint} report said {rb.body['value']}, quorum verdict {res['value']}")
         else:
             apply(eng, node, rb.author, 1, 0, "report corroborated by independent clusters")
 
 
+def local_fusion(eng):
+    """SPEC section 20: every node fuses locally from the reports it holds, without waiting for an
+    assessment. A node needs 3+ reports on a task before it forms a view."""
+    for node in eng.nodes.values():
+        if node.role == "courier" or not node.online:
+            continue
+        by_task = {}
+        for b in node.store.values():
+            if b.type == "REPORT" and b.author not in node.revoked:
+                by_task.setdefault(b.body["task_id"], []).append(b)
+        for tid, reports in sorted(by_task.items()):
+            if len(reports) < C.LOCAL_MIN_REPORTS or all((tid, b.author) in node.judged or b.author == node.id
+                                                         for b in reports):
+                continue
+            entries = [(b.author, eng.nodes[b.author].cluster, b.body["value"]) for b in reports]
+            res = fusion.fuse(entries, lambda a: score(node, a) if a != node.id else 1.0, True)
+            judge(eng, node, tid, reports[0].body["checkpoint"], reports, res)
+
+
 def tick(eng):
+    if eng.t % C.LOCAL_EVERY == 0:
+        local_fusion(eng)
     if eng.t % C.DECAY_EVERY == 0:
         for n in eng.nodes.values():
             for pair in n.trust.values():

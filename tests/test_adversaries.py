@@ -79,3 +79,19 @@ def test_on_beats_off_across_seeds():
         on, off = accuracy(seed)
         wins += on - off >= 0.15
     assert wins >= 15, wins
+
+
+TURNED_AT = {"A3": 100, "B2": 150, "C3": 330}
+
+
+@pytest.mark.parametrize("seed", [7, 3, 11])
+def test_every_scripted_attacker_is_ejected_within_120s_of_turning(seed):
+    """Autoplay run with the scripted blackout (200-320) and HQ loss (380) in it."""
+    p = SimPair(seed, autoplay=True, end=700)
+    run_until(p.on, 700)
+    run_until(p.off, 700)
+    times = p.on.metrics()["time_to_eject"]
+    assert set(times) == set(TURNED_AT), f"honest node ejected or attacker missed: {times}"
+    for node, took in times.items():
+        assert took <= 120, f"{node} took {took} s"
+    assert sum(times.values()) / len(times) <= 120

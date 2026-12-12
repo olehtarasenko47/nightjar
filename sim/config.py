@@ -10,7 +10,7 @@ TRANSIT_TICKS = 2
 BUNDLE_TTL = 240
 COURIER_SPEED = 20
 COURIER_PAUSE = 5
-TASK_EVERY = 45
+TASK_EVERY = 36
 ANALYSIS_MAX_WAIT = 120
 OBS_ACCURACY = 0.99
 A_CAP = 8
@@ -40,7 +40,7 @@ REVISE_GAP = 10       # minimum seconds between assessment revisions
 INIT_A = 2.0          # starting trust prior [a, b] = [2, 1], so strangers start "ok" (SPEC says [1, 1])
 INIT_B = 1.0
 QUORUM_CONF = 0.6     # minimum recomputed confidence before a node judges reports (SPEC 8.3)
-TASK_CP_OFFSET = 2  # rotation starts at CP3: CP3 is tasked at t=273 (forced CONVOY window) and CP5, CP6 after the sleeper flips
+TASK_CP_OFFSET = 1  # rotation starts at CP2 so CP3 is tasked at t=255 (forced-CONVOY window) and attackers get enough tasks
 TRUTH_WEIGHTS = (1, 4, 5)   # relative odds of CLEAR, PATROL, CONVOY at a checkpoint
 ACK_NARRATE = 30
 HQ_SILENCE = 30       # seconds without a word from the assessor before the lowest live leader takes over
@@ -50,3 +50,5 @@ COURIER_DETOUR = False  # stretch: couriers avoid checkpoints a trusted CONVOY a
 DETOUR_R = 150          # keep this far from a flagged checkpoint
 DETOUR_TTL = 200        # an assessment only counts for this many seconds
 DETOUR_CONF = 0.6
+LOCAL_MIN_REPORTS = 3   # reports a node must hold on a task before it fuses locally (SPEC section 20)
+LOCAL_EVERY = 5         # ticks between local fusion passes
