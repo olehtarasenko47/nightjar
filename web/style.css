@@ -121,3 +121,18 @@ u.yes { color:var(--ok); } u.no { color:var(--bad); }
 .bdg.good { border-color:#1f6b3f; background:rgba(57,255,136,0.08); } .bdg.good u { color:var(--ok); }
 .bdg.bad { border-color:#7a2236; background:rgba(255,51,85,0.1); } .bdg.bad u { color:var(--bad); }
 .bdg u { text-decoration:none; }
+
+/* trust bars */
+#trust { width:184px; }
+#tab-trustTab #trust { width:auto; padding:10px 12px; }
+.ttitle { font-size:10px; letter-spacing:2px; color:var(--dim); margin:2px 0 8px; }
+.tbox { position:relative; }
+.trow { position:absolute; left:0; right:0; height:24px; display:flex; align-items:center; gap:5px; }
+.tbox.ready .trow { transition:transform .6s ease; }
+.tid { width:24px; font-size:12px; color:var(--text); }
+.tbar { flex:1; height:6px; background:rgba(207,232,255,0.08); position:relative; min-width:20px; }
+.tbar i { position:absolute; left:0; top:0; bottom:0; transition:width .5s; }
+.tval { width:40px; text-align:right; font-size:11px; }
+.trow canvas { width:54px; height:16px; }
+.trow.ejected .tid { color:var(--off); text-decoration:line-through; }
+.trow.hostile .tid { color:var(--bad); }
