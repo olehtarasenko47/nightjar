@@ -58,7 +58,7 @@
     var why = e.why || e.detail || '';
     if (!chipEls[st]) addChip(st);
     el.className = 'ln ' + sev; el.dataset.stage = st; el.dataset.imp = imp(e) ? '1' : '0'; el.dataset.god = (e.kind === 'turn' || /hidden from the normal view/.test(why)) ? '1' : '0'; el.dataset.full = e.text; el.dataset.plain = plain(e.text); el.dataset.txt = (e.node || '') + ' ' + e.text;
-    el.innerHTML = '<div class="m"><span>T+' + Math.floor(e.t) + '</span><span>' + esc(st.toUpperCase()) + '</span><span class="n">' +
+    el.innerHTML = '<div class="m"><span>T+' + Math.floor(e.t) + '</span><span>' + esc((e.stage ? st : (e.kind || st)).toUpperCase()) + '</span><span class="n">' +
       esc(e.node || '') + '</span></div><div class="x">' + esc(simple ? plain(e.text) : e.text) + '</div>' + (why ? '<div class="why">why: ' + esc(why) + '</div>' : '');
     total++;
     var ok = passes(el);

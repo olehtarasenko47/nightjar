@@ -6,7 +6,7 @@
   var tnow = document.getElementById('tnow'), feed = document.getElementById('feed');
   var last = 0, lastSec = -1, blackoutOn = false, nosig = document.getElementById('nosignal');
   Object.assign(NJ, { dn: [], byId: {}, links: [], packets: [], cps: [], snap: null, simT: 0, bo: 0, bbAlpha: 1,
-    god: false, paused: false, rate: 1, seen: {}, onEvent: [], onSnap: [], onReset: [], onFrame: [], onEject: [], onGod: [], sel: null, cpPulse: {} });
+    god: false, paused: false, rate: 1, seen: {}, onEvent: [], onSnap: [], onReset: [], onFrame: [], onEject: [], onGod: [], sel: null, hover: null, cpPulse: {} });
 
   function resize() {
     var v = NJ.view, dpr = window.devicePixelRatio || 1, w = wrap.clientWidth, h = wrap.clientHeight, pad = 28;
@@ -71,10 +71,11 @@
       if (NJ.seen[key]) continue;
       NJ.seen[key] = 1;
       n = NJ.byId[e.node];
-      if (n && performance.now() - n.pulse > 300) { n.pulse = performance.now(); n.pcol = e.severity === 'alert' ? '#ff3355' : e.severity === 'warn' ? '#ffb020' : '#39ff88'; }
+      if (n && (!NJ.snap0 || e.t >= s.t - 3) && performance.now() - n.pulse > 300) { n.pulse = performance.now(); n.pcol = e.severity === 'alert' ? '#ff3355' : e.severity === 'warn' ? '#ffb020' : '#39ff88'; }
       for (a = 0; a < NJ.onEvent.length; a++) NJ.onEvent[a](e);
     }
     for (a = 0; a < NJ.onSnap.length; a++) NJ.onSnap[a](s);
+    NJ.snap0 = true;
     if (first) { tnow.textContent = 'T+' + Math.floor(s.t); NJ.draw(ctx, performance.now()); }
   }
 
@@ -135,14 +136,17 @@
     if (live && NJ.snap && lastMsg && performance.now() - lastMsg > 3500 && !lostEl.classList.contains('on')) lost('NO DATA FROM SERVER', true);
   }, 1000);
 
-  cv.addEventListener('click', function (ev) {
+  function pick(ev) {
     var r = cv.getBoundingClientRect(), v = NJ.view, x = ev.clientX - r.left, y = ev.clientY - r.top, i, n, best = null, bd = 1e9, dd;
     for (i = 0; i < NJ.dn.length; i++) {
       n = NJ.dn[i]; dd = Math.hypot(v.OX + n.x * v.K - x, v.OY + n.y * v.K - y);
       if (dd < (n.r + 8) * v.ui * v.K + 10 && dd < bd) { bd = dd; best = n.id; }
     }
-    NJ.setNode(best === NJ.sel ? null : best);
-  });
+    return best;
+  }
+  cv.addEventListener('click', function (ev) { var b = pick(ev); NJ.setNode(b === NJ.sel ? null : b); });
+  cv.addEventListener('mousemove', function (ev) { NJ.hover = pick(ev); cv.style.cursor = NJ.hover ? 'pointer' : 'default'; });
+  cv.addEventListener('mouseleave', function () { NJ.hover = null; });
   NJ.onSel = [];
   NJ.setNode = function (id) { NJ.sel = id; for (var i = 0; i < NJ.onSel.length; i++) NJ.onSel[i](id); };
 
