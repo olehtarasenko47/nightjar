@@ -52,3 +52,4 @@ DETOUR_TTL = 200        # an assessment only counts for this many seconds
 DETOUR_CONF = 0.6
 LOCAL_MIN_REPORTS = 3   # reports a node must hold on a task before it fuses locally (SPEC section 20)
 LOCAL_EVERY = 5         # ticks between local fusion passes
+SCRIPT_SPOOF = 60      # scripted forged ASSESSMENT claiming to be HQ

@@ -17,7 +17,7 @@ def test_metric_keys_and_types():
     p = SimPair(7, autoplay=True)
     p.step(370)                      # before the scripted HQ loss at t=380
     m = p.snapshot()["metrics"]["on"]
-    assert isinstance(m["forged_rejected"], int) and m["forged_rejected"] == 0
+    assert isinstance(m["forged_rejected"], int) and m["forged_rejected"] == 1   # the scripted spoof at t=60
     assert isinstance(m["graded"], int) and m["graded"] > 15
     assert isinstance(m["audit"], int) and m["audit"] > 15
     assert set(m["overload"]) == {"processed", "flagged"}
@@ -34,7 +34,7 @@ def test_post_hq_loss_accuracy_appears_after_kill():
 
 def test_forged_rejected_counts_spoofs():
     p = full_run(spoofs=3)
-    assert p.on.metrics()["forged_rejected"] == 3
+    assert p.on.metrics()["forged_rejected"] == 3 + 1       # plus the scripted spoof
     assert p.on.metrics()["overload"]["flagged"] >= 3
 
 

@@ -40,6 +40,8 @@ def tick(eng):
         eng.restore()
     elif eng.t == C.SCRIPT_KILL_HQ:
         eng.kill_hq()
+    if eng.t == C.SCRIPT_SPOOF:
+        eng.spoof("ASSESSMENT")
     for node, behaviour, t0 in ATTACKERS:
         n = eng.nodes[node]
         if t0 == eng.t and n.behaviour == behaviour and n.active_from == t0:

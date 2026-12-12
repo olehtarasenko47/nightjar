@@ -63,3 +63,22 @@ def test_trust_off_accepts_the_forgery_which_is_the_point():
 
 def test_bad_spoof_kind_is_an_error():
     assert SimPair(7).command({"cmd": "spoof", "kind": "REPORT"})["ok"] is False
+
+
+def test_scripted_run_includes_a_spoof_at_t60_that_is_rejected():
+    p = SimPair(7, autoplay=True)
+    log = []
+    for _ in range(59):
+        p.step(1)
+        log += p.drain_events()
+    assert p.on.forged_rejected == 0
+    for _ in range(2):
+        p.step(1)
+        log += p.drain_events()
+    assert p.on.forged_rejected == 1 and p.off.forged_rejected == 0
+    forged = [e for e in log if e["kind"] == "forged"]
+    assert len(forged) == 1 and forged[0]["t"] == 60
+    assert "forged ASSESSMENT claiming to be HQ" in forged[0]["text"]
+    p.step(479)
+    assert p.snapshot()["metrics"]["on"]["forged_rejected"] == 1
+    assert set(p.on.ejected) <= {"A3", "B2", "C3"}
