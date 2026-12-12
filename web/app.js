@@ -1,7 +1,7 @@
 /* Feed (mock or live /ws), snapshot ingest, interpolation, render loop. */
 (function () {
   'use strict';
-  var q = new URLSearchParams(location.search), live = q.get('live') === '1';
+  var q = new URLSearchParams(location.search), live = q.get('live') === '1', lastMsg = 0, lostEl = document.getElementById('linklost'), tries = 0;
   var cv = document.getElementById('map'), ctx = cv.getContext('2d'), wrap = document.getElementById('mapwrap');
   var tnow = document.getElementById('tnow'), feed = document.getElementById('feed');
   var last = 0, lastSec = -1, blackoutOn = false, nosig = document.getElementById('nosignal');
@@ -106,12 +106,26 @@
       .catch(function () { NJ.toast('command not sent: server unreachable'); });
   };
 
-  function connect() {
-    var ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
-    ws.onopen = function () { feed.textContent = 'LIVE FEED'; };
-    ws.onmessage = function (m) { ingest(JSON.parse(m.data)); };
-    ws.onclose = function () { feed.textContent = 'LINK LOST, RETRYING'; setTimeout(connect, 1000); };
+  function lost(msg, offer) {
+    lostEl.innerHTML = '<b>' + msg + '</b>' + (offer ? '<button id="usemock">RUN OFFLINE MOCK FEED</button><small>mock data, not the live simulation</small>' : '');
+    lostEl.classList.add('on');
+    var b = document.getElementById('usemock');
+    if (b) b.onclick = function () { live = false; NJ.live = false; lostEl.classList.remove('on'); feed.textContent = 'MOCK FEED (OFFLINE)'; NJMock.start(ingest); };
   }
+  function connect() {
+    if (!live) return;
+    var ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
+    ws.onopen = function () { feed.textContent = 'LIVE FEED'; tries = 0; lastMsg = performance.now(); };
+    ws.onmessage = function (m) { lastMsg = performance.now(); lostEl.classList.remove('on'); ingest(JSON.parse(m.data)); };
+    ws.onclose = function () {
+      if (!live) return;
+      tries++; feed.textContent = 'LINK LOST'; lost('LINK LOST, RECONNECTING (' + tries + ')', tries >= 4);
+      setTimeout(connect, Math.min(4000, 800 + tries * 400));
+    };
+  }
+  setInterval(function () {
+    if (live && NJ.snap && lastMsg && performance.now() - lastMsg > 3500 && !lostEl.classList.contains('on')) lost('NO DATA FROM SERVER', true);
+  }, 1000);
 
   cv.addEventListener('click', function (ev) {
     var r = cv.getBoundingClientRect(), v = NJ.view, x = ev.clientX - r.left, y = ev.clientY - r.top, i, n, best = null, bd = 1e9, dd;
@@ -121,8 +135,9 @@
     }
     NJ.setNode(best === NJ.sel ? null : best);
   });
-  NJ.setNode = function (id) { NJ.sel = id; for (var i = 0; i < NJ.onSel.length; i++) NJ.onSel[i](id); };
   NJ.onSel = [];
+  NJ.setNode = function (id) { NJ.sel = id; for (var i = 0; i < NJ.onSel.length; i++) NJ.onSel[i](id); };
+
   window.addEventListener('error', function (e) { feed.textContent = 'ERR ' + e.message + ' @' + e.lineno; });
   window.addEventListener('resize', queueResize);
   if (window.ResizeObserver) new ResizeObserver(queueResize).observe(wrap);

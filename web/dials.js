@@ -40,16 +40,18 @@
   }
 
   NJ.onSnap.push(function (s) {
-    var m = s.metrics || {}, on = m.on || {}, off = m.off || {};
+    var m = s.metrics || {}, on = m.on || {}, off = m.off || {}, none = !(s.assessments && s.assessments.length);
     dialOn.tgt = on.accuracy_rolling != null ? on.accuracy_rolling : on.accuracy_total;
     dialOff.tgt = off.accuracy_rolling != null ? off.accuracy_rolling : off.accuracy_total;
+    if (none) dialOn.tgt = dialOff.tgt = null;
     dialOn.total = on.accuracy_total; dialOff.total = off.accuracy_total;
   });
   NJ.onReset.push(function () { dialOn.cur = dialOff.cur = 0; });
   NJ.onFrame.push(function (ms, dt) {
     var f = Math.min(1, dt * 3), d, v, i, ds = [dialOn, dialOff];
     for (i = 0; i < 2; i++) { d = ds[i]; if (d.tgt != null) d.cur += (d.tgt - d.cur) * f; draw(d); }
-    if (dialOn.tgt != null && dialOff.tgt != null) {
+    if (dialOn.tgt == null || dialOff.tgt == null) { dval.textContent = '--'; dval.style.color = ''; }
+    else {
       v = Math.round((dialOn.tgt - dialOff.tgt) * 100);
       dval.textContent = (v > 0 ? '+' : '') + v + ' pts'; dval.style.color = v > 0 ? '#39ff88' : v < 0 ? '#ff3355' : '#cfe8ff';
     }

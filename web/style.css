@@ -146,3 +146,11 @@ u.yes { color:var(--ok); } u.no { color:var(--bad); }
   color:#ff6b83; text-shadow:0 0 22px var(--bad); opacity:0; pointer-events:none; transition:opacity .5s; }
 #ejbanner.on { opacity:1; }
 #ejbanner small { display:block; font-size:.45em; letter-spacing:.3em; color:var(--text); margin-top:6px; text-shadow:none; }
+
+#nosignal small { display:block; font-size:.2em; letter-spacing:.35em; margin-top:8px; color:var(--text); text-shadow:none; }
+#linklost { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); display:none; text-align:center; padding:22px 30px; z-index:4;
+  background:rgba(5,8,13,0.92); border:1px solid var(--bad); box-shadow:0 0 30px rgba(255,51,85,0.4); }
+#linklost.on { display:block; }
+#linklost b { display:block; color:#ff6b83; letter-spacing:3px; font-size:15px; }
+#linklost button { margin-top:14px; font:inherit; font-size:12px; letter-spacing:2px; color:var(--text); background:#0b1620; border:1px solid var(--cour); padding:7px 14px; cursor:pointer; }
+#linklost small { display:block; margin-top:8px; color:var(--dim); font-size:11px; }
