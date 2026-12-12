@@ -39,6 +39,30 @@ def frames(ws, n):
     return [json.loads(ws.recv(timeout=5)) for _ in range(n)]
 
 
+class Timeline:
+    """Tracks when blackout starts/ends and when HQ goes down, in whole sim seconds."""
+
+    def __init__(self):
+        self.dark_start = self.dark_end = self.hq_down = None
+
+    def update(self, f):
+        t = int(f["t"])
+        if f["blackout"] and self.dark_start is None:
+            self.dark_start = t
+        if not f["blackout"] and self.dark_start is not None and self.dark_end is None:
+            self.dark_end = t
+        if (f.get("authority") or {}).get("hq") == "down" and self.hq_down is None:
+            self.hq_down = t
+
+    def check(self, label):
+        def inside(v, lo, hi):
+            return v is not None and lo <= v <= hi
+        print(f"{label}: blackout {self.dark_start}..{self.dark_end}, HQ down at {self.hq_down}")
+        check(inside(self.dark_start, 200, 202), f"{label}: blackout starts t=200..202")
+        check(inside(self.dark_end, 318, 322), f"{label}: blackout ends t=318..322")
+        check(inside(self.hq_down, 380, 382), f"{label}: HQ down t=380..382")
+
+
 def restart_frame(ws):
     """First frame of a freshly restarted run (skips frames queued before the restart)."""
     while True:
@@ -82,13 +106,18 @@ def story(ws, cmd, base):
     check(attackers(f) == {"A3": "tamperer", "B2": "liar", "C3": "sleeper"}, "autoplay true: the three attackers appear")
     with urllib.request.urlopen(base + "/health", timeout=5) as r:
         check(json.load(r)["autoplay"] is True, "health reports autoplay true")
-    biggest, last = 0, None
+    biggest, last, tl, forged0 = 0, None, Timeline(), None
     while True:
         raw = ws.recv(timeout=10)
         biggest = max(biggest, len(raw))
         last = json.loads(raw)
+        tl.update(last)
+        if forged0 is None and last["t"] >= 60:           # forge an ASSESSMENT through /cmd
+            forged0 = last["metrics"]["on"].get("forged_rejected") or 0
+            cmd({"cmd": "spoof", "kind": "ASSESSMENT"})
         if last["t"] >= 540:
             break
+    tl.check("story")
     on, off = last["metrics"]["on"], last["metrics"]["off"]
     caught = sorted(on["ejected"])
     tte = on["time_to_eject"]
@@ -112,7 +141,7 @@ def story(ws, cmd, base):
     check(on["accuracy_total"] > off["accuracy_total"], "ON accuracy beats OFF")
     check(caught == ["A3", "B2", "C3"], "all three attackers ejected")
     check(not false_ej and not off["ejected"], "0 false ejections, OFF ejects nobody")
-    check((on.get("forged_rejected") or 0) > 0, "forged_rejected > 0")
+    check((on.get("forged_rejected") or 0) > forged0, f"spoof via /cmd raised forged_rejected ({forged0} -> {on.get('forged_rejected')})")
     pq = on.get("accuracy_post_hq_loss")
     check(pq is not None and pq >= 0.8, f"accuracy_post_hq_loss >= 0.8 (got {pq})")
     check(biggest < 30000, "max frame under 30 KB over the full story")
@@ -121,31 +150,22 @@ def story(ws, cmd, base):
 
 
 def golden_replay(ws, cmd, speeds):
-    """Replay recorded/golden.jsonl: blackout t 200-320, HQ down after t=380, frame sizes."""
+    """Replay recorded/golden.jsonl: blackout and HQ-loss windows, frame sizes."""
     for sp in speeds:
-        cmd({"cmd": "speed", "value": sp})
         cmd({"cmd": "replay", "name": "golden"})
+        cmd({"cmd": "speed", "value": sp})
         while json.loads(ws.recv(timeout=5))["t"] >= 5:
             pass
-        dark, hq_down, biggest, t0, fr = set(), set(), 0, time.time(), None
+        tl, biggest, t0 = Timeline(), 0, time.time()
         while True:
             raw = ws.recv(timeout=10)
             biggest = max(biggest, len(raw))
-            fr = json.loads(raw)
-            t = int(fr["t"])
-            if fr["blackout"]:
-                dark.add(t)
-            if (fr.get("authority") or {}).get("hq") == "down":
-                hq_down.add(t)
-            if fr["t"] >= 540:
+            f = json.loads(raw)
+            tl.update(f)
+            if f["t"] >= 540:
                 break
-        wall = time.time() - t0
-        ok_dark = bool(dark) and min(dark) >= 195 and max(dark) <= 325 and all(t in dark for t in range(205, 316))
-        ok_hq = bool(hq_down) and min(hq_down) >= 375 and all(t in hq_down for t in range(385, 540))
-        print(f"golden {sp}x: {540 / wall:.0f} ticks/s wall, blackout t={min(dark) if dark else None}..{max(dark) if dark else None}, "
-              f"HQ down from t={min(hq_down) if hq_down else None}, max frame {biggest} B")
-        check(ok_dark, f"golden replay {sp}x: blackout between t=200 and 320")
-        check(ok_hq, f"golden replay {sp}x: HQ down after t=380")
+        print(f"golden {sp}x: {540 / (time.time() - t0):.0f} ticks/s wall, max frame {biggest} B")
+        tl.check(f"golden replay {sp}x")
         check(biggest < 30000, f"golden replay {sp}x: frames under 30 KB")
     cmd({"cmd": "replay", "name": "live"})
 
@@ -195,8 +215,11 @@ def main():
             cmd({"cmd": "view", "value": "on"})
             cmd({"cmd": "kill_hq"})
             cmd({"cmd": "spoof"})
-            cmd({"cmd": "spoof", "node": "B3"})
-            cmd({"cmd": "spoof", "node": "ZZ"}, 400)
+            cmd({"cmd": "spoof", "kind": "TASKING"})
+            cmd({"cmd": "spoof", "kind": "REPORT"}, 400)
+            cmd({"cmd": "spoof", "node": "B3"}, 400)
+            cmd({"cmd": "offline", "node": "HQ", "value": True}, 400)
+            cmd({"cmd": "offline", "node": "ZZ", "value": True}, 400)
             cmd({"cmd": "offline", "node": "A2", "value": True})
             cmd({"cmd": "offline", "node": "A2", "value": False})
             cmd({"cmd": "offline", "node": "A2", "value": "yes"}, 400)
