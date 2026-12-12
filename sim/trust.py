@@ -62,12 +62,10 @@ def evaluate(eng, node, ab):
         ok, culprit, hop = verify_bundle(eng, rb)
         if not ok:
             tamper_evidence(eng, node, culprit or rb.author, rb, hop)
-        elif rb.author not in node.revoked and rb.author != node.id:
+        elif rb.author not in node.revoked:
             valid.append(rb)
     entries = [(rb.author, eng.nodes[rb.author].cluster, rb.body["value"]) for rb in valid]
-    if node.id in {rb.author for rb in valid}:
-        return
-    res = fusion.fuse(entries, lambda a: score(node, a), True)
+    res = fusion.fuse(entries, lambda a: score(node, a) if a != node.id else 1.0, True)
     if res is None:
         return
     if res["value"] != body["value"] and ("dispute", body["task_id"], body["rev"]) not in eng.evidence_seen:
@@ -79,7 +77,7 @@ def evaluate(eng, node, ab):
         return
     for rb in valid:
         key = (body["task_id"], rb.author)
-        if key in node.judged:
+        if key in node.judged or rb.author == node.id:
             continue
         node.judged.add(key)
         if rb.body["value"] != res["value"]:
