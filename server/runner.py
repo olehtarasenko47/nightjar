@@ -156,6 +156,8 @@ class Runner:
 
     def _cmd_turn(self, b):
         node, beh = b.get("node"), b.get("behaviour")
+        if node == "HQ":
+            raise CmdError("HQ cannot be turned; use kill_hq")
         if beh not in BEHAVIOURS:
             raise CmdError(f"behaviour must be one of {BEHAVIOURS}")
         if not isinstance(node, str) or node not in self.engine.node_ids():
@@ -197,7 +199,9 @@ class Runner:
 
     def _cmd_pause(self, b):
         v = b.get("value")
-        self.paused = (not self.paused) if v is None else bool(v)
+        if v is not None and not isinstance(v, bool):
+            raise CmdError("pause value must be true or false")
+        self.paused = (not self.paused) if v is None else v
 
     def _restart(self, seed, autoplay, speed=None):
         """New run at t=0, live mode, event log cleared; speed kept unless given."""
