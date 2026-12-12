@@ -17,9 +17,9 @@ Engine protocol (what the runner calls):
 from sim.engine import SimPair
 
 
-def new_engine(seed: int | None = None):
-    """A fresh run with the scripted scenario ON (autoplay can be turned off by command)."""
-    return SimPair(seed, autoplay=True) if seed is not None else SimPair(autoplay=True)
+def new_engine(seed: int | None = None, autoplay: bool = True):
+    """A fresh run; the scripted scenario is ON unless autoplay=False."""
+    return SimPair(seed, autoplay=autoplay) if seed is not None else SimPair(autoplay=autoplay)
 
 
 def drain_events(eng) -> list[dict]:

@@ -39,12 +39,49 @@ def frames(ws, n):
     return [json.loads(ws.recv(timeout=5)) for _ in range(n)]
 
 
-def story(ws, cmd):
+def restart_frame(ws):
+    """First frame of a freshly restarted run (skips frames queued before the restart)."""
+    while True:
+        f = json.loads(ws.recv(timeout=5))
+        if f["t"] < 5:
+            return f
+
+
+def attackers(frame):
+    return {n["id"]: n["truth_behaviour"] for n in frame["nodes"] if n["truth_behaviour"] != "honest"}
+
+
+def manual_mode(ws, cmd, base):
+    """autoplay false: restart with no scripted attackers; 200 sim s at 6x stay clean."""
+    cmd({"cmd": "speed", "value": 6})
+    cmd({"cmd": "replay", "name": "_smoke"})          # autoplay must also clear a replay
+    cmd({"cmd": "autoplay", "value": False})
+    f = restart_frame(ws)
+    check(attackers(f) == {} and f["t"] < 5, "autoplay false restarts at t=0 with no attackers")
+    with urllib.request.urlopen(base + "/health", timeout=5) as r:
+        h = json.load(r)
+    check(h["autoplay"] is False and h["mode"] == "live" and h["speed"] == 6, f"health reports autoplay false {h}")
+    ejected, bad, dark = set(), {}, False
+    while f["t"] < 200:
+        f = json.loads(ws.recv(timeout=5))
+        dark = dark or f["blackout"]
+        ejected |= set(f["metrics"]["on"]["ejected"]) | set(f["metrics"]["off"]["ejected"])
+        ejected |= {n["id"] for n in f["nodes"] if n["ejected"]}
+        bad.update(attackers(f))
+    print(f"manual: t={f['t']} ejected {sorted(ejected)} attackers {bad}")
+    check(not ejected, "autoplay false: nothing ejected by t=200")
+    check(not bad, "autoplay false: no attacker active by t=200")
+    check(not dark, "autoplay false: no scripted go dark")
+
+
+def story(ws, cmd, base):
     """Full scripted 540 s run at 6x (about 10 s wall): the section 17 outcome."""
     cmd({"cmd": "speed", "value": 6})
-    cmd({"cmd": "reset", "seed": 7})
-    while json.loads(ws.recv(timeout=5))["t"] >= 5:      # skip frames queued before the reset
-        pass
+    cmd({"cmd": "autoplay", "value": True})
+    f = restart_frame(ws)
+    check(attackers(f) == {"A3": "tamperer", "B2": "liar", "C3": "sleeper"}, "autoplay true: the three attackers appear")
+    with urllib.request.urlopen(base + "/health", timeout=5) as r:
+        check(json.load(r)["autoplay"] is True, "health reports autoplay true")
     biggest, last = 0, None
     while True:
         raw = ws.recv(timeout=10)
@@ -119,7 +156,8 @@ def main():
             cmd({"cmd": "replay", "name": "live"})
             cmd({"cmd": "reset", "seed": 7})
             check(any(f["t"] < 5 for f in frames(ws, 40)), "reset restarts the run")
-            story(ws, cmd)
+            manual_mode(ws, cmd, base)
+            story(ws, cmd, base)
     finally:
         rec.unlink(missing_ok=True)
         srv.terminate()

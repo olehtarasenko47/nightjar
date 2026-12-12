@@ -96,7 +96,8 @@ class Runner:
         replaying = self.replay is not None
         t = self.replay[int(self.replay_pos)].get("t", 0) if replaying else self.engine.t
         return {"ok": True, "t": t, "speed": self.speed,
-                "mode": "replay" if replaying else "live"}
+                "mode": "replay" if replaying else "live",
+                "autoplay": bool(self.engine.autoplay)}
 
     async def loop(self):
         loop = asyncio.get_running_loop()
@@ -159,22 +160,27 @@ class Runner:
         v = b.get("value")
         self.paused = (not self.paused) if v is None else bool(v)
 
-    def _cmd_reset(self, b):
-        seed = b.get("seed")
-        if seed is not None and (not isinstance(seed, int) or isinstance(seed, bool)):
-            raise CmdError("seed must be an integer")
-        self.engine = adapter.new_engine(seed)
+    def _restart(self, seed, autoplay):
+        """New run at t=0 (current speed kept), live mode, event log cleared."""
+        self.engine = adapter.new_engine(seed, autoplay)
         self.acc = 0.0
         self.paused = False
         self.replay = None
         self.replay_name = None
         self._clear_log()
 
+    def _cmd_reset(self, b):
+        seed = b.get("seed")
+        if seed is not None and (not isinstance(seed, int) or isinstance(seed, bool)):
+            raise CmdError("seed must be an integer")
+        self._restart(seed, True)
+
     def _cmd_autoplay(self, b):
+        """Restart the run: true = scripted attackers, false = none (manual buttons only)."""
         v = b.get("value", b.get("on", True))
         if not isinstance(v, bool):
             raise CmdError("autoplay value must be true or false")
-        self.engine.set_autoplay(v)
+        self._restart(self.engine.seed, v)
 
     def _cmd_replay(self, b):
         name = b.get("name")
