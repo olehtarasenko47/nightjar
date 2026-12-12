@@ -32,43 +32,20 @@ def snapshot(eng) -> dict:
     return eng.snapshot(drain=False)
 
 
-# --- section 20 commands. SimPair methods are expected as kill_hq(), spoof(node=None),
-# offline(node, value). Until SIM lands them the adapter records the state on the engine
-# object (so /health can report it) and the command result says "stub": true.
-def _stub(eng) -> dict:
-    if not hasattr(eng, "_stub"):
-        eng._stub = {"hq": "up", "offline": set(), "spoofs": 0}
-    return eng._stub
+# --- section 20 commands (SimPair methods: kill_hq, node_offline, node_online, spoof) ---
+def kill_hq(eng) -> None:
+    eng.kill_hq()
 
 
-def kill_hq(eng) -> bool:
-    """Take HQ offline. Returns True if the engine did it, False if only stubbed."""
-    if hasattr(eng, "kill_hq"):
-        eng.kill_hq()
-        return True
-    _stub(eng)["hq"] = "down"
-    return False
+def set_offline(eng, node, offline: bool) -> bool:
+    """Take a node offline (True) or back online (False). False return: nothing changed."""
+    return bool(eng.node_offline(node) if offline else eng.node_online(node))
 
 
-def spoof(eng, node=None) -> bool:
-    """Inject a forged message (optionally claiming to come from `node`)."""
-    if hasattr(eng, "spoof"):
-        eng.spoof(node) if node else eng.spoof()
-        return True
-    _stub(eng)["spoofs"] += 1
-    return False
+def spoof(eng, kind) -> bool:
+    return bool(eng.spoof(kind))
 
 
-def offline(eng, node, value) -> bool:
-    """Take a node offline (value True) or bring it back (False)."""
-    if hasattr(eng, "offline"):
-        eng.offline(node, value)
-        return True
-    (_stub(eng)["offline"].add if value else _stub(eng)["offline"].discard)(node)
-    return False
-
-
-def hq_status(eng, snap=None) -> str:
-    """'up' or 'down': the snapshot's authority.hq if SIM provides it, else the stub."""
-    hq = ((snap or {}).get("authority") or {}).get("hq")
-    return hq if hq in ("up", "down") else _stub(eng)["hq"]
+def hq_status(snap) -> str:
+    """'up' or 'down' from the latest snapshot's authority.hq."""
+    return ((snap or {}).get("authority") or {}).get("hq", "up")

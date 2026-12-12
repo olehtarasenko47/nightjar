@@ -8,9 +8,12 @@ from server import adapter
 
 FPS = 20
 MAX_EVENTS = 60      # per frame per client (Amendment 1)
+FRAME_BUDGET = 28000 # bytes: hold events back (never drop them) to keep frames under 30 KB
 LOG_KEEP = 1000      # events retained so late joiners get history
 RECORDED = Path(__file__).resolve().parent.parent / "recorded"
 SPEEDS = (0.25, 0.5, 1, 3, 6)
+SPOOF_KINDS = ("ASSESSMENT", "TASKING")
+DEFAULT_SPEED = 6     # the scripted run starts at 6x
 BEHAVIOURS = ("liar", "tamperer", "sleeper", "honest")
 
 
@@ -21,7 +24,7 @@ class CmdError(ValueError):
 class Runner:
     def __init__(self):
         self.engine = adapter.new_engine()
-        self.speed = 1
+        self.speed = DEFAULT_SPEED
         self.paused = False
         self.acc = 0.0            # fractional ticks carried between frames
         self.replay = None        # list of snapshot dicts while replaying
@@ -47,6 +50,7 @@ class Runner:
             snap = dict(self.replay[int(self.replay_pos)])
             snap["t"] = round(snap.get("t", 0) + self.replay_pos % 1, 2)
             snap["speed"] = self.speed
+            self.last = snap
             return snap
         if self.engine.finished:      # end of scenario: hold the final snapshot until reset
             self.acc = 0.0
@@ -79,13 +83,19 @@ class Runner:
             self.log.append(e)
         del self.log[:-LOG_KEEP]
 
-    def _pending(self, ws) -> list:
-        """Up to MAX_EVENTS events this client has not been sent; advances its cursor."""
+    def _pending(self, ws, room=10**9) -> list:
+        """Up to MAX_EVENTS events this client has not been sent, within `room` bytes;
+        advances its cursor. Unsent events stay in the log for the next frame."""
         if not self.log:
             return []
         first = self.log[0]["seq"]
         i = max(self.clients[ws] + 1 - first, 0)
-        out = self.log[i:i + MAX_EVENTS]
+        out = []
+        for e in self.log[i:i + MAX_EVENTS]:
+            room -= len(json.dumps(e, separators=(",", ":"))) + 1
+            if room < 0 and out:      # always send at least one so events never starve
+                break
+            out.append(e)
         if out:
             self.clients[ws] = out[-1]["seq"]
         return out
@@ -101,7 +111,7 @@ class Runner:
         return {"ok": True, "t": t, "speed": self.speed,
                 "mode": "replay" if replaying else "live",
                 "autoplay": bool(self.engine.autoplay),
-                "hq": adapter.hq_status(self.engine, self.last)}
+                "hq": adapter.hq_status(self.last)}
 
     async def loop(self):
         loop = asyncio.get_running_loop()
@@ -110,8 +120,10 @@ class Runner:
             snap = self.frame()
             if self.clients:
                 texts = []
+                snap["events"] = []
+                room = FRAME_BUDGET - len(json.dumps(snap, separators=(",", ":")))
                 for ws in list(self.clients):
-                    snap["events"] = self._pending(ws)
+                    snap["events"] = self._pending(ws, room)
                     texts.append((ws, json.dumps(snap, separators=(",", ":"))))
                 await asyncio.gather(*(self._send(ws, t) for ws, t in texts))
             nxt += 1 / FPS
@@ -144,6 +156,8 @@ class Runner:
 
     def _cmd_turn(self, b):
         node, beh = b.get("node"), b.get("behaviour")
+        if node == "HQ":
+            raise CmdError("HQ cannot be turned; use kill_hq")
         if beh not in BEHAVIOURS:
             raise CmdError(f"behaviour must be one of {BEHAVIOURS}")
         if not isinstance(node, str) or node not in self.engine.node_ids():
@@ -151,21 +165,26 @@ class Runner:
         self.engine.turn(node, beh)
 
     def _cmd_kill_hq(self, b):
-        self._result = {"stub": not adapter.kill_hq(self.engine)}
+        adapter.kill_hq(self.engine)
 
     def _cmd_spoof(self, b):
-        node = b.get("node")
-        if node is not None and node not in self.engine.node_ids():
-            raise CmdError(f"unknown node: {node!r}")
-        self._result = {"stub": not adapter.spoof(self.engine, node)}
+        """Forged TASKING or ASSESSMENT injected at a leader; no node argument."""
+        if "node" in b:
+            raise CmdError("spoof takes no node argument, only kind: ASSESSMENT or TASKING")
+        kind = b.get("kind", "ASSESSMENT")
+        if not isinstance(kind, str) or kind.upper() not in SPOOF_KINDS:
+            raise CmdError(f"spoof kind must be one of {SPOOF_KINDS}")
+        self._result = {"injected": adapter.spoof(self.engine, kind.upper())}
 
     def _cmd_offline(self, b):
         node, value = b.get("node"), b.get("value")
+        if node == "HQ":
+            raise CmdError("HQ cannot be taken offline per node; use kill_hq")
         if not isinstance(node, str) or node not in self.engine.node_ids():
             raise CmdError(f"unknown node: {node!r}")
         if not isinstance(value, bool):
-            raise CmdError("offline value must be true or false")
-        self._result = {"stub": not adapter.offline(self.engine, node, value)}
+            raise CmdError("offline value must be true (take offline) or false (bring back)")
+        self._result = {"changed": adapter.set_offline(self.engine, node, value)}
 
     def _cmd_speed(self, b):
         v = b.get("value")
@@ -180,11 +199,15 @@ class Runner:
 
     def _cmd_pause(self, b):
         v = b.get("value")
-        self.paused = (not self.paused) if v is None else bool(v)
+        if v is not None and not isinstance(v, bool):
+            raise CmdError("pause value must be true or false")
+        self.paused = (not self.paused) if v is None else v
 
-    def _restart(self, seed, autoplay):
-        """New run at t=0 (current speed kept), live mode, event log cleared."""
+    def _restart(self, seed, autoplay, speed=None):
+        """New run at t=0, live mode, event log cleared; speed kept unless given."""
         self.engine = adapter.new_engine(seed, autoplay)
+        if speed is not None:
+            self.speed = speed
         self.acc = 0.0
         self.paused = False
         self.replay = None
@@ -195,7 +218,7 @@ class Runner:
         seed = b.get("seed")
         if seed is not None and (not isinstance(seed, int) or isinstance(seed, bool)):
             raise CmdError("seed must be an integer")
-        self._restart(seed, True)
+        self._restart(seed, True, DEFAULT_SPEED)
 
     def _cmd_autoplay(self, b):
         """Restart the run: true = scripted attackers, false = none (manual buttons only)."""
@@ -219,5 +242,6 @@ class Runner:
         if not frames:
             raise CmdError(f"empty recording: {name}")
         self.replay, self.replay_name, self.replay_pos = frames, name, 0.0
+        self.speed = DEFAULT_SPEED
         self._clear_log()
         self._ingest(frames[0].get("events") or [], dedup=True)

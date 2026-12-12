@@ -1,6 +1,8 @@
 # NIGHTJAR
 
-A simulated resistance-network intelligence mesh, built for SpyHack 2026.
+Built for SpyHack 2026, aimed at **From Manchester with Love** (CC1, the NCSC problem-book item: *build trust in a system made of untrusted parts*), with Intelligence Evolved and Going Dark as supporting fits.
+
+**Problem (draft one-sentence statement, for Oleh to edit):** a field network cannot tell a compromised member from an honest one, so one liar, one tamperer or one dead HQ quietly poisons the picture; NIGHTJAR shows a mesh that verifies every report, ejects bad nodes by leader quorum, and keeps the right answer with no internet and no HQ.
 
 Field cells in blackout Manchester observe checkpoints and pass signed reports by radio hops and couriers. Reports are graded and fused into assessments. Three nodes are turned (a liar, a tamperer and a sleeper), the mesh catches and ejects them, and the picture stays right when the backbone goes dark and when HQ itself dies. Everything is simulated and runs offline: no real networking, hardware or internet at runtime.
 
@@ -16,7 +18,7 @@ python3 -m venv .venv
 
 `run.sh` works from any directory, uses `.venv` (or `../.venv`) if present, prints the URL, and skips opening a browser if `xdg-open`/`open` is missing. Set `PORT=9000` to change the port. If the port is taken it says so and exits. Without the script: `.venv/bin/python -m uvicorn server.app:app --port 8000`.
 
-Open `http://localhost:8000/?live=1`. The server starts, and every RESET restarts, with the scripted scenario running, so a freshly loaded page shows the whole story with no button presses. It stops at t=540 and holds the final screen until RESTART DEMO. `?manual=1` is the manual sandbox: no scripted attackers, you drive it with the buttons.
+Open `http://localhost:8000/?live=1`. The server starts, and every RESET restarts, with the scripted scenario running **at 6x**, so a freshly loaded page shows the whole story with no button presses. It stops at t=540 and holds the final screen until RESTART DEMO. `?manual=1` is the manual sandbox (the page posts `autoplay false` once): no scripted attackers, you drive it with the buttons.
 
 Nothing needs the network. The server was tested from a fresh clone inside an empty network namespace (loopback only), and `web/` loads no external files.
 
@@ -34,31 +36,33 @@ curl localhost:8000/health                # {"ok","t","speed","mode":"live"|"rep
 
 The scenario plays by itself; use the buttons to make a beat happen on cue.
 
-1. **Going dark.** GO DARK (the scenario also does it): the city dims, the backbone dies, NO SIGNAL flashes. Clusters keep talking on radio and couriers carry reports to HQ. The scoreboard keeps delivery ratio and median delay.
-2. **Trust in untrusted parts.** A tamperer, a liar and a sleeper are active. Forged and altered messages are rejected, the evidence names the proof, and each attacker is ejected by a leader quorum. The ON dial holds while the OFF dial drops. Use ATTACK (node and behaviour) or SPOOF to do it live.
-3. **HQ dies.** KILL HQ: the mesh keeps fusing locally and a leader takes over assessments. Accuracy holds. NODE OFFLINE/ONLINE shows single-node loss. RESTART DEMO starts again.
+1. **Going dark.** The scripted blackout (about t=200 to 320) or GO DARK: the city dims, the backbone dies, NO SIGNAL flashes. Clusters keep talking on radio and couriers carry reports to HQ. Delivery ratio and median delay stay in the report.
+2. **Trust in untrusted parts.** A tamperer, a liar and a sleeper turn at scripted times. Forged and altered messages are rejected, the evidence names the proof, and each attacker is ejected by a leader quorum. The ON dial holds while the OFF dial drops. Use ATTACK (node and behaviour) or SPOOF to do it live.
+3. **HQ dies.** The scenario kills HQ at about t=380, or press KILL HQ: the lowest-id live leader takes over assessments and accuracy holds. NODE OFFLINE/ONLINE shows single-node loss. RESTART DEMO starts again.
 
 ## Controls
 
-Buttons: GO DARK, RESTORE, KILL HQ, ATTACK (node and behaviour), SPOOF, NODE OFFLINE/ONLINE, RESTART DEMO.
+Buttons: GO DARK, RESTORE, KILL HQ, a node picker with ATTACK (node and behaviour), SPOOF and NODE OFFLINE/ONLINE, the speed buttons, RESTART DEMO.
 Keys: `Space` pause, `G` god view (true behaviours), `F` fullscreen, `1` `3` `6` speed, `L` activity log, `M` sound.
 
-## Scoreboard
+The live view keeps the map, three hero numbers, HQ and blackout status, the story caption, the audit trail, threats and defences, and the controls. Everything else lives in the final report (SPEC section 20).
 
-Each tile answers one judging criterion:
+## Scoreboard and judging criteria
 
-| Tile | Criterion |
+Each number answers one criterion. From Manchester with Love, in judging order:
+
+| Criterion | What answers it |
 | --- | --- |
-| Accuracy, trust ON vs OFF | Analytical value |
-| Attackers caught, mean time-to-eject | Security (CC1) |
-| False ejections (expected 0) | Robustness |
-| Delivery ratio and median delay in blackout | Works when systems fail |
-| Accuracy after HQ loss | Decentralisation |
-| Reports graded, audit entries | Data handling and sourcing |
-| Forged messages rejected | Security |
-| Reports auto-processed vs flagged | Overload |
+| Technical execution | A deterministic simulation (same seed, same run), ed25519-signed bundles with per-hop hash chains, a 176-test suite, a smoke script that runs the full 540 s story |
+| Problem understanding | A focused slice of CC1: trust in untrusted parts, in a field network with no internet and a mortal HQ |
+| Security and robustness | Attackers caught and mean time-to-eject; forged messages rejected; false ejections (expected 0); accuracy after HQ loss |
+| Innovation | Any node re-verifies HQ's analysis; leaders eject by quorum; the lowest-id live leader takes over when HQ is silent |
+| Presentation | One map, three hero numbers, a story caption, trust ON vs OFF side by side |
+| Impact and feasibility | Honest limits below; the sim shows the mechanism, not a fielded product |
 
-`python server/smoke.py` prints the same numbers from a real 540 s run, for the pitch.
+Supporting tiles: delivery ratio and median delay in blackout (Going Dark: works when systems fail); reports graded and audit entries (Intelligence Evolved: data handling and sourcing); reports auto-processed vs flagged (overload).
+
+`python server/smoke.py` prints these numbers from a real 540 s run at 6x, for the pitch.
 
 ## The ON/OFF idea
 
@@ -66,23 +70,23 @@ The server runs the same seeded world twice in lockstep: once with the trust sys
 
 ## Server API
 
-`WS /ws` pushes a snapshot about 20 times per wall second (10 sim ticks per second at 1x), carrying every undelivered event with a `seq`. `POST /cmd` takes `{"cmd": ..., ...}`:
+`WS /ws` pushes a snapshot about 20 times per wall second (10 sim ticks per second at 1x), holding events back rather than letting a frame pass 28 KB, carrying every undelivered event with a `seq`. `POST /cmd` takes `{"cmd": ..., ...}`:
 
 | cmd | args |
 | --- | --- |
 | `go_dark`, `restore` | none |
 | `kill_hq` | none: HQ goes offline |
-| `spoof` | optional `node`: inject a forged message |
-| `offline` | `node`, `value` true (offline) or false |
-| `turn` | `node`, `behaviour` (`liar`, `tamperer`, `sleeper`, `honest`) |
-| `speed` | `value` 0.25, 0.5, 1, 3 or 6 |
+| `spoof` | optional `kind` `"ASSESSMENT"` (default) or `"TASKING"`: an outsider claims to be HQ and injects a forgery at a leader. No `node` argument (400). Calls `SimPair.spoof(kind)` |
+| `offline` | `node`, `value` true (take offline, `SimPair.node_offline`) or false (back online, `SimPair.node_online`). `HQ` is refused: use `kill_hq`. Reply has `changed` |
+| `turn` | `node` (not `HQ`), `behaviour` (`liar`, `tamperer`, `sleeper`, `honest`) |
+| `speed` | `value` 0.25, 0.5, 1, 3 or 6 (default 6) |
 | `view` | `value` `"on"` or `"off"` (which engine the map shows) |
 | `pause` | optional `value` true/false (toggles if omitted) |
-| `reset` | optional `seed`: restart with the scenario |
+| `reset` | optional `seed`: restart with the scenario, at 6x |
 | `autoplay` | `value` true: restart with the scenario; false: restart as the manual sandbox |
-| `replay` | `name`: stream `recorded/<name>.jsonl`; `live` returns to the live sim |
+| `replay` | `name`: stream `recorded/<name>.jsonl` at 6x; `live` returns to the live sim |
 
-Bad arguments return 400 with a message. The scripted attackers, blackout and HQ loss live in `sim/scenario.py`.
+Bad input of any kind (malformed JSON, wrong types, unknown nodes or commands, bodies over 16 KB) gets a 4xx with a message and never stops the server. Commands run on the event loop, so they cannot race the simulation. The scripted attackers, blackout and HQ loss live in `sim/scenario.py`.
 
 ## Record a golden run
 

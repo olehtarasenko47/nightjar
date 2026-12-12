@@ -1,9 +1,10 @@
 """FastAPI app: GET / (web/index.html), /static, WS /ws, POST /cmd."""
 import asyncio
+import json
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import Body, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request, WebSocket
 from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -46,8 +47,10 @@ async def ws(sock: WebSocket):
     runner.clients[sock] = 0
     try:
         while True:
-            await sock.receive_text()   # ignore client chatter; detects disconnect
-    except WebSocketDisconnect:
+            msg = await sock.receive()      # any frame type; client chatter is ignored
+            if msg["type"] == "websocket.disconnect":
+                break
+    except Exception:
         pass
     finally:
         runner.clients.pop(sock, None)
@@ -58,8 +61,21 @@ def health():
     return runner.health()
 
 
+MAX_BODY = 16384
+
+
 @app.post("/cmd")
-def cmd(body: dict = Body(...)):
+async def cmd(request: Request):
+    """Runs on the event loop (not a worker thread), so commands never race the sim loop."""
+    raw = await request.body()
+    if len(raw) > MAX_BODY:
+        raise HTTPException(status_code=413, detail=f"body over {MAX_BODY} bytes")
+    try:
+        body = json.loads(raw)
+    except (ValueError, RecursionError):
+        raise HTTPException(status_code=400, detail="body must be valid JSON")
+    if not isinstance(body, dict):
+        raise HTTPException(status_code=400, detail='body must be a JSON object like {"cmd": "go_dark"}')
     try:
         return runner.command(body)
     except CmdError as e:
