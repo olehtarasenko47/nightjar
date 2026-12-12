@@ -26,18 +26,22 @@
   NODES.forEach(function (n) { el('option', '', n, selNode).value = n; }); selNode.value = 'B2';
   BEH.forEach(function (n) { el('option', '', n, selBeh).value = n; });
   btn(g, 'ATTACK', 'warn', function () { send({ cmd: 'turn', node: selNode.value, behaviour: selBeh.value }); }, 'turn the picked node: it starts lying, tampering or waking');
-  btn(g, 'SPOOF', 'warn', function () { send({ cmd: 'spoof', node: selNode.value }); }, 'inject a forged message claiming to be from the picked node');
   offBtn = btn(g, 'NODE OFFLINE', '', function () {
     var n = NJ.byId[selNode.value], online = !n || n.online !== false;
-    send({ cmd: 'node_offline', node: selNode.value, value: online });
+    send({ cmd: 'offline', node: selNode.value, value: online });
   }, 'take the picked node offline / bring it back');
   function syncOff() { var n = NJ.byId[selNode.value]; offBtn.textContent = n && n.online === false ? 'NODE ONLINE' : 'NODE OFFLINE'; offBtn.classList.toggle('on', !!(n && n.online === false)); }
   selNode.onchange = syncOff;
+  g = grp('FORGE');
+  var selKind = el('select', '', '', g); ['ASSESSMENT', 'TASKING'].forEach(function (k) { el('option', '', k, selKind).value = k; });
+  btn(g, 'SPOOF', 'warn', function () { send({ cmd: 'spoof', kind: selKind.value }); }, 'an outsider forges a message claiming to be HQ');
+  selKind.title = 'what kind of message the outsider forges';
 
   g = grp('SPEED');
   SPEEDS.forEach(function (v) { speedBtns[v] = btn(g, v + 'x', '', function () { send({ cmd: 'speed', value: v }); }); });
 
   g = el('div', 'grp right', '', bar);
+  btn(g, 'REPORT', '', function () { NJ.toggleReport(); }, 'final report (key R)');
   btn(g, 'RESTART DEMO', 'warn', function () { NJ.restart('RESTARTING DEMO'); send({ cmd: 'reset' }); }, 'restart the scripted scenario from t=0');
   NJ.ctl.right = g;
 

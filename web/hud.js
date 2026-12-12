@@ -41,25 +41,6 @@
     ban.classList.add('on'); clearTimeout(banT); banT = setTimeout(function () { ban.classList.remove('on'); }, 5000);
   });
 
-  /* end of run: the clock stops at 540 */
-  var END = 540, card = document.getElementById('endcard'), done = false;
-  function pct(v) { return v == null ? '--' : Math.round(v * 100) + '%'; }
-  NJ.onSnap.push(function (s) {
-    var m = s.metrics || {}, on = m.on || {}, off = m.off || {}, ids, h, tte, beh = {}, i;
-    if (s.t < END - 1) { if (done) { done = false; card.classList.remove('on'); } return; }
-    if (done) return;
-    done = true;
-    for (i = 0; i < s.nodes.length; i++) beh[s.nodes[i].id] = s.nodes[i].truth_behaviour;
-    tte = on.time_to_eject || {}; ids = Object.keys(tte);
-    h = '<h2>SCENARIO COMPLETE</h2><div class="big"><div>TRUST ON<b style="color:#39ff88">' + pct(on.accuracy_total) + '</b></div><div>TRUST OFF<b style="color:#ff3355">' + pct(off.accuracy_total) + '</b></div></div>' +
-      '<div class="dlt">Trust made the difference: <b>' + (on.accuracy_total != null && off.accuracy_total != null ? (on.accuracy_total >= off.accuracy_total ? '+' : '') + Math.round((on.accuracy_total - off.accuracy_total) * 100) + ' points</b> of accuracy' : '--</b>') + '</div><table>';
-    ids.forEach(function (id) { h += '<tr><td class="k">' + id + '</td><td>' + (beh[id] && beh[id] !== 'honest' ? beh[id] : 'compromised') + '</td><td class="d">ejected after ' + tte[id] + ' s</td></tr>'; });
-    if (!ids.length) h += '<tr><td class="d">no node was ejected</td></tr>';
-    h += '</table><button id="restart">RESTART</button>';
-    card.innerHTML = h; card.classList.add('on');
-    document.getElementById('restart').onclick = function () { card.classList.remove('on'); done = false; NJ.cmd({ cmd: 'reset' }); };
-  });
-
   /* tiny legend of link technologies (from links[].tech), encrypted-packet lock */
   var legend = document.getElementById('legend'), legSig = '';
   NJ.onSnap.push(function (s) {

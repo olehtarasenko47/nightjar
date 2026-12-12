@@ -16,25 +16,12 @@
   }
 
   var DEFS = [
-    { tag: 'SECURITY', lab: 'Attackers caught', get: function (s, m) {
+    { tag: 'SECURITY AND ROBUSTNESS', lab: 'Attackers caught', get: function (s, m) {
         var r = split(s, m); if (!r) return {};
-        return { v: r.caught, cls: r.caught ? 'good' : '', sub: r.mean != null ? 'mean ' + r.mean + ' s to eject' : 'none ejected yet' }; } },
-    { tag: 'SECURITY', lab: 'False ejections', get: function (s, m) {
-        var r = split(s, m); if (!r) return {};
-        return { v: r.falseN, cls: r.falseN ? 'bad' : 'good', sub: 'expected 0' }; } },
-    { tag: 'GOING DARK', lab: 'Delivery ratio', fmt: 'pct', get: function (s, m) {
-        var d = num(m.delivery_ratio); if (d == null) return {};
-        return { v: d * 100, cls: s.blackout ? 'warn' : '', sub: (num(m.median_delay_s) != null ? 'median ' + Math.round(m.median_delay_s) + ' s' : '') + (s.blackout ? ' · BLACKOUT' : '') }; } },
-    { tag: 'DECENTRALISATION', lab: 'Accuracy after HQ loss', fmt: 'pct', get: function (s, m) {
+        return { v: r.caught, cls: r.falseN ? 'bad' : (r.caught ? 'good' : ''), sub: 'false ejections: ' + r.falseN + (r.falseN ? '' : ' (none)') }; } },
+    { tag: 'INNOVATION', lab: 'Accuracy after HQ loss', fmt: 'pct', get: function (s, m) {
         var a = s.authority || {}, v = num(m.accuracy_post_hq_loss);
-        return { v: v == null ? null : v * 100, cls: a.hq === 'down' ? 'warn' : (v != null ? 'good' : ''),
-          sub: a.hq === 'down' ? 'HQ DOWN · assessor ' + (a.assessor || '-') : (a.hq === 'up' ? 'HQ up · press KILL HQ' : '') }; } },
-    { tag: 'DATA HANDLING', lab: 'Reports graded', get: function (s, m) {
-        return { v: num(m.graded), sub: num(m.audit) != null ? m.audit + ' audit entries' : '' }; } },
-    { tag: 'SECURITY', lab: 'Forged rejected', get: function (s, m) {
-        var v = num(m.forged_rejected); return { v: v, cls: v ? 'good' : '', sub: 'bad signatures dropped' }; } },
-    { tag: 'DATA HANDLING', lab: 'Auto-processed', get: function (s, m) {
-        var o = m.overload || {}, v = num(o.processed); return { v: v, sub: num(o.flagged) != null ? o.flagged + ' flagged for review' : '' }; } }
+        return { v: v == null ? null : v * 100, cls: v != null ? 'good' : '', sub: a.hq === 'down' ? 'no HQ, still answering' : 'HQ is optional: press KILL HQ' }; } }
   ];
 
   DEFS.forEach(function (d) {
@@ -42,6 +29,18 @@
     t.className = 'tile'; tag.className = 'tag'; tag.textContent = d.tag; n.className = 'num'; n.textContent = '-'; lab.className = 'lab'; lab.textContent = d.lab; sub.className = 'sub';
     t.appendChild(tag); t.appendChild(n); t.appendChild(lab); t.appendChild(sub); host.appendChild(t);
     tiles.push({ d: d, el: t, n: n, sub: sub, cur: 0, tgt: null, txt: '-', cls: '', subtxt: '' });
+  });
+
+  /* HQ and blackout status tile */
+  var st = document.createElement('div'); st.className = 'tile status';
+  st.innerHTML = '<div class="tag">GOING DARK</div><div class="srow"><span>HQ</span><b id="sHQ">-</b></div><div class="srow"><span>LINKS</span><b id="sLK">-</b></div><div class="sub" id="sAS"></div>';
+  host.appendChild(st);
+  var sHQ = st.querySelector('#sHQ'), sLK = st.querySelector('#sLK'), sAS = st.querySelector('#sAS');
+  NJ.onSnap.push(function (s) {
+    var a = s.authority || {}, up = a.hq !== 'down';
+    sHQ.textContent = a.hq ? (up ? 'UP' : 'DOWN') : '-'; sHQ.className = a.hq ? (up ? 'ok' : 'bad') : '';
+    sLK.textContent = s.blackout ? 'BLACKOUT' : 'NORMAL'; sLK.className = s.blackout ? 'bad' : 'ok';
+    sAS.textContent = a.hq === 'down' ? 'assessor: ' + (a.assessor || '-') : (s.blackout ? 'radio + couriers only' : 'backbone up');
   });
 
   NJ.onSnap.push(function (s) {

@@ -18,7 +18,7 @@
   var LEADER = { A: 'A1', B: 'B1', C: 'C1' };
   var DEF = { A3: { kind: 'tamperer', start: 100, ej: 150 }, B2: { kind: 'liar', start: 150, ej: 188 },
     C3: { kind: 'sleeper', start: 330, ej: 405 } };
-  var DEFSP = [{ t: 265, from: 'B3', to: 'B1' }, { t: 395, from: 'C4', to: 'C1' }];
+  var DEFSP = [{ t: 265, from: 'HQ', to: 'B1', kind: 'ASSESSMENT' }, { t: 395, from: 'HQ', to: 'C1', kind: 'TASKING' }];
   var S;
 
   function reset() {
@@ -108,7 +108,7 @@
         out.push({ id: 'x' + s, from: 'A3', to: s % 6 ? 'A1' : 'A2', type: 'REPORT', sent: s, arrive: s + 2, tampered: true });
     }
     S.spoofs.forEach(function (sp) {
-      if (t >= sp.t && t < sp.t + 3) out.push({ id: 'f' + sp.t, from: sp.from, to: sp.to, type: 'REPORT', sent: sp.t, arrive: sp.t + 3, tampered: false, forged: true, encrypted: false });
+      if (t >= sp.t && t < sp.t + 3) out.push({ id: 'f' + sp.t, from: sp.from, to: sp.to, type: sp.kind || 'REPORT', sent: sp.t, arrive: sp.t + 3, tampered: false, forged: true, encrypted: false });
     });
     if (S.view === 'on') Object.keys(S.script).forEach(function (id) {
       var sc = S.script[id];
@@ -139,33 +139,36 @@
       E(t0 + 42, 'dissemination', 'ASSESSMENT T' + k + ' flooded to 14 nodes', 'HQ');
       E(t0 + 46, 'feedback', 'Nodes re-verified T' + k + ' and updated trust tables', '');
     }
-    E(112, 'processing', 'A3 altered report r_2f in transit (hash mismatch at hop 2)', 'A3', 'alert', 'evidence', true,
-      'Author signature fails; A3 is the first hop whose body hash differs from the signed one, so A3 is blamed, not the author');
-    E(126, 'feedback', 'A1 trust in A3 fell to 0.52 (tamper x2)', 'A3', 'warn', 'evidence', true);
+    E(100, '', 'A3 (tamperer) starts altering reports it forwards and dropping some', 'A3', 'warn', 'turn', true, 'scripted scenario; hidden from the normal view');
+    E(150, '', 'B2 (liar) starts reporting the most harmful false value', 'B2', 'warn', 'turn', true, 'scripted scenario; hidden from the normal view');
+    E(330, '', 'C3 (sleeper) wakes up and starts lying', 'C3', 'warn', 'turn', true, 'scripted scenario; hidden from the normal view');
+    E(112, 'processing', 'A4 rejected r_2f by C3: A3 altered it in transit', 'A3', 'alert', 'evidence', true, 'author signature failed; A3 is the first forwarder to declare the altered body hash (hop 2 of 2); trust penalty 8 applied');
+    E(126, 'feedback', 'A1 now trusts A3 at 0.52 (was 0.79): altered a bundle in transit', 'A3', 'alert', 'trust', true);
     E(138, 'feedback', 'A3 dropped 2 reports: no ACK, A1 blames custodian A3', 'A3', 'warn', 'evidence', true);
-    E(150, 'feedback', 'REVOCATION A3 co-signed by A1, B1: A3 EJECTED, T+50 s', 'A3', 'alert', 'revocation', true);
-    E(163, 'analysis', 'B2 report r_c7 on CP4 contradicted by 3 independent sources', 'B2', 'alert', 'evidence', true,
+    E(146, 'feedback', 'A1 proposes ejecting A3 (trust 0.28, evidence 10)', 'A3', 'alert', 'eject', true);
+    E(150, 'feedback', 'A3 EJECTED: revocation signed by A1 and B1, now spreading to all nodes', 'A3', 'alert', 'eject', true);
+    E(163, 'feedback', 'HQ now trusts B2 at 0.33 (was 0.47): CP4 report said CLEAR, quorum verdict CONVOY', 'B2', 'alert', 'trust', true,
       'B2 said CLEAR, 3 trusted sources from 2 clusters said CONVOY: lie penalty +6 on B2');
-    E(175, 'feedback', 'B1 trust in B2 below 0.35: proposing REVOCATION', 'B2', 'warn', 'evidence', true);
-    E(188, 'feedback', 'REVOCATION B2 co-signed by B1, A1: B2 EJECTED, T+38 s', 'B2', 'alert', 'revocation', true);
+    E(175, 'feedback', 'B1 proposes ejecting B2 (trust 0.33, evidence 11)', 'B2', 'alert', 'eject', true);
+    E(188, 'feedback', 'B2 EJECTED: revocation signed by B1 and A1, now spreading to all nodes', 'B2', 'alert', 'eject', true);
     E(200, 'dissemination', 'BLACKOUT: backbone down, clusters isolated, couriers carry bundles', 'HQ', 'alert', 'blackout', true);
     E(212, 'dissemination', 'K1 picked up 3 bundles at A1', 'K1', 'info', 'info', true);
     E(246, 'dissemination', 'K1 delivered 3 reports to HQ by courier', 'K1', 'ok', 'info', true);
-    E(268, 'processing', 'Forged message claiming to be from B3 rejected by B1: signature does not match', 'B1', 'alert', 'forged', true,
-      'The author signature was not made with B3\u2019s key, so the message was dropped at the first hop');
-    E(398, 'processing', 'Forged message claiming to be from C4 rejected by C1: signature does not match', 'C1', 'alert', 'forged', true,
-      'The author signature was not made with C4\u2019s key, so the message was dropped at the first hop');
+    E(268, 'processing', 'Forged ASSESSMENT claiming to be from HQ rejected by B1: signature does not match', 'B1', 'alert', 'forged', true,
+      'The author signature was not made with HQ\u2019s key, so the message was dropped at the first hop');
+    E(398, 'processing', 'Forged TASKING claiming to be from HQ rejected by C1: signature does not match', 'C1', 'alert', 'forged', true,
+      'The author signature was not made with HQ\u2019s key, so the message was dropped at the first hop');
     E(320, 'dissemination', 'Backbone restored, links re-synced', 'HQ', 'ok', 'blackout', true);
-    E(350, 'analysis', 'C3 report r_9d on CP6 contradicted by quorum', 'C3', 'alert', 'evidence', true);
-    E(372, 'feedback', 'C1 trust in C3 fell to 0.41 (was 0.90)', 'C3', 'warn', 'evidence', true);
-    E(405, 'feedback', 'REVOCATION C3 co-signed by C1, A1: C3 EJECTED, T+75 s', 'C3', 'alert', 'revocation', true);
+    E(350, 'feedback', 'HQ now trusts C3 at 0.40 (was 0.77): CP6 report said CLEAR, quorum verdict CONVOY', 'C3', 'warn', 'trust', true);
+    E(372, 'feedback', 'C1 now trusts C3 at 0.27 (was 0.40): CP6 report said CLEAR, quorum verdict CONVOY', 'C3', 'alert', 'trust', true);
+    E(405, 'feedback', 'C3 EJECTED: revocation signed by C1 and A1, now spreading to all nodes', 'C3', 'alert', 'eject', true);
     var KIND = ['collection', 'dissemination', 'processing', 'feedback'], cells = IDS.filter(function (x) { return x !== 'HQ' && x.charAt(0) !== 'K'; });
     for (var f = 3, j = 0; f < END; f += 1 + h(j * 7 + 1), j++) {
       var a = cells[Math.floor(h(j * 3 + 2) * cells.length)], b = cells[Math.floor(h(j * 5 + 4) * cells.length)], q = Math.floor(h(j + 11) * 4), rid = 'r_' + hex(j);
       var tt = Math.floor(f), cpn = 1 + Math.floor(h(j + 17) * 6);
       if (q === 0) E(tt, 'collection', a + ' created REPORT ' + rid + ' on CP' + cpn + ': ' + BASE_TRUTH[cpn - 1], a);
       else if (q === 1) E(tt, 'dissemination', (h(j) < 0.5 ? 'K1' : 'K2') + ' handed 2 bundles to ' + a + ' at pickup', a);
-      else if (q === 2) E(tt, 'processing', 'HQ received ' + rid + ' from ' + a + ' first time: signature OK, hops verified', 'HQ');
+      else if (q === 2) E(tt, 'processing', 'HQ processed report ' + rid + ' from ' + a + ' for T' + (1 + Math.floor(tt / 45)) + ' (CP' + cpn + '): ' + BASE_TRUTH[cpn - 1] + ', source reliability B', 'HQ', 'ok', 'processing');
       else E(tt, 'feedback', b + ' raised trust in ' + a + ' to 0.' + (80 + Math.floor(h(j) * 15)), b, 'info', 'info', false,
         'report ' + rid + ' corroborated by 2 independent trusted sources: a +1');
     }
@@ -276,11 +279,11 @@
           text: 'HQ silent for 30 s: A1 (lowest-id live leader) takes over tasking and assessments', why: 'Every node fuses locally; the assessor role passes to the lowest-id live leader' });
       }
     } else if (c.cmd === 'spoof') {
-      var f = POS[c.node] ? c.node : 'B3', to = f.charAt(1) === '1' ? 'HQ' : f.charAt(0) + '1';
-      S.spoofs.push({ t: S.t, from: f, to: to });
+      var kind = c.kind === 'TASKING' ? 'TASKING' : 'ASSESSMENT', to = ['A1', 'B1', 'C1'][S.spoofs.length % 3];
+      S.spoofs.push({ t: S.t, from: 'HQ', to: to, kind: kind });
       S.extra.push({ seq: 100000 + S.extra.length, t: S.t + 3, kind: 'forged', stage: 'processing', node: to, severity: 'alert',
-        text: 'Forged message claiming to be from ' + f + ' rejected by ' + to + ': signature does not match', why: 'The author signature was not made with ' + f + '\u2019s key' });
-    } else if (c.cmd === 'node_offline' && POS[c.node]) {
+        text: 'Forged ' + kind + ' claiming to be from HQ rejected by ' + to + ': signature does not match', why: 'The author signature was not made with HQ\u2019s key' });
+    } else if ((c.cmd === 'offline' || c.cmd === 'node_offline') && POS[c.node]) {
       if (c.value === false) delete S.offline[c.node]; else S.offline[c.node] = true;
       note(c.node + (c.value === false ? ' is back online' : ' went offline'), c.node, c.value === false ? 'ok' : 'warn', 'node');
     }
